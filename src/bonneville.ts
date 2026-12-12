@@ -1,3 +1,4 @@
+import { roadGroups } from "./physics/edge-guard";
 import * as THREE from "three";
 import RAPIER from "@dimforge/rapier3d";
 import type { TrackSpec } from "./config";
@@ -130,7 +131,7 @@ export class BonnevilleRuntime implements Pick<TrackRuntime,
       return { sampleIndex, position: sample.position.clone(), forward: sample.tangent.clone(), width: sample.width };
     });
     world.createCollider(RAPIER.ColliderDesc.cuboid(SALT_PLAYABLE_HALF_SIZE + 100, 0.5, SALT_PLAYABLE_HALF_SIZE + 100)
-      .setTranslation(0, -0.5, 0).setFriction(spec.surfaceGrip).setRestitution(0.01));
+      .setCollisionGroups(roadGroups).setTranslation(0, -0.5, 0).setFriction(spec.surfaceGrip).setRestitution(0.01));
     const salt = saltTexture();
     this.texture = salt.texture;
     // Bound the sample cost and respect devices without anisotropic filtering.

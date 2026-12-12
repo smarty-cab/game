@@ -16,7 +16,7 @@ const out = process.env.SCREENSHOT_DIR;
     const snap = () => page.evaluate(() => window.__hinddy.snapshot());
     let s = await snap();
     assert.deepEqual(s.worlds.resident, ['salt']);
-    assert.equal(s.physicsColliders, 2);
+    assert.equal(s.physicsColliders, 3);
     assert.equal(downloads.length, 1, 'side packets must not be fetched at central spawn');
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Network.enable');

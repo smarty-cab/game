@@ -1,8 +1,9 @@
+import { EdgeGuard } from "./edge-guard";
 import type { DriveInput } from "../input/drive-input";
 import type { SurfaceProvider } from "./surface";
 import * as THREE from "three";
 import RAPIER from "@dimforge/rapier3d";
-import { QUADRO_SPEC, type VehicleSpec, type TrackSpec } from "../config";
+import { QUADRO_SPEC, type VehicleSpec } from "../config";
 import {
   driveForces,
   cruiseForces,
@@ -13,6 +14,7 @@ import type { TrackSample } from "../track";
 export class VehiclePhysics {
   readonly body: RAPIER.RigidBody;
   readonly controller: RAPIER.DynamicRayCastVehicleController;
+  private readonly guard?: EdgeGuard;
   private steering = 0;
   boost = 0;
   private throttle = 0;
@@ -27,6 +29,7 @@ export class VehiclePhysics {
     private readonly surface: SurfaceProvider,
     spawn: TrackSample,
     readonly spec: VehicleSpec = QUADRO_SPEC,
+    protectWheels = false,
   ) {
     const spawnPosition = spawn.position
       .clone()
@@ -57,6 +60,7 @@ export class VehiclePhysics {
       .setRestitution(0.02);
     world.createCollider(collider, this.body);
 
+    if (protectWheels) this.guard = new EdgeGuard(world, this.body, spec);
     this.controller = world.createVehicleController(this.body);
     this.controller.indexUpAxis = 1;
     this.controller.setIndexForwardAxis = 2;
@@ -113,6 +117,7 @@ export class VehiclePhysics {
   }
 
   update(input: DriveInput, dt: number): void {
+    this.guard?.collect();
     this.throttle = input.throttle;
     const wantsTurbo =
       !!this.spec.turbo &&

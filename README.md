@@ -355,12 +355,20 @@ have matching convex geometry. Press animations move the visual and collider
 together, with a bounded travel above supporting panels. Overview camera near-plane
 distance scales with zoom to prevent coplanar-surface flicker at large distances.
 
+Bonneville adds a single massless rounded guard spanning the tyre footprint.
+It only contacts UI hulls. The normal impulse drives a short compression of the
+whole component, capped at 95 mm and limited by its supporting surface.
+The same transforms move the meshes and their colliders. Ramps and the salt floor
+remain under the raycast suspension.
+
 ### Verification
 
-`bun run verify` includes 41 tests, JSON budgets/schema, a 1000-candidate residency
+`bun run verify` includes 42 tests, JSON budgets/schema, a 1000-candidate residency
 cap, shared geometry and the existing driving regressions. Optional browser scripts
 use an existing Playwright installation via `PLAYWRIGHT_MODULE_PATH`:
 
+- `scripts/edge-smoke.cjs` checks both ramps and slow and fast rim collisions
+  in development. Set `CHROMIUM_PATH` to test software rendering in Chromium.
 - `scripts/worlds-smoke.cjs`: theme changes in the next frame, shader/material colour
   equality, a real boundary crossing without replacing the car, ramp driving,
   press/release, repeated unloads, GPU counters and JS heap after forced GC.
@@ -370,7 +378,7 @@ use an existing Playwright installation via `PLAYWRIGHT_MODULE_PATH`:
   no production debug API and keyboard launch with a focused volume slider.
 
 Observed across three return cycles: each side returns to 24 geometries and five
-textures; Material has 44 colliders including the shared floor/car, shadcn has 31.
+textures; the tyre guard adds one collider to the previous counts of 44 for Material and 31 for shadcn.
 JS heap is measured separately from WASM/GPU memory; small warm-cache/JIT growth
 is allowed rather than treating a heap sample as an exact memory-leak proof.
 The 3G-like test uses 400 ms latency, 50 kB/s download and 4x CPU slowdown.

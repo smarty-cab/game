@@ -163,12 +163,7 @@ export function softwareView(canvas: HTMLCanvasElement) {
       nx /= contacts;
       nz /= contacts;
     }
-    // Widget faces sit 35 mm above the collision hull. Keep the shadow
-    // above their paint without raising the shadow on the salt itself.
-    const onWidget =
-      ground && groundY > 0.05 && Math.abs(nx) + Math.abs(nz) < 0.01;
-    groundY +=
-      nx * car.position.x + nz * car.position.z + (onWidget ? 0.05 : 0.015);
+    groundY += nx * car.position.x + nz * car.position.z + 0.015;
     const dot = Math.max(0.15, light.x * nx + light.y + light.z * nz);
     const lx = light.x / dot,
       ly = light.y / dot,
