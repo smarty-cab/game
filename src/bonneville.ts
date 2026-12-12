@@ -108,10 +108,12 @@ export class BonnevilleRuntime implements Pick<TrackRuntime,
     this.spawn = { ...this.samples[0], position: new THREE.Vector3(0, 0, -650), tangent: new THREE.Vector3(0, 0, 1),
       right: new THREE.Vector3(1, 0, 0), rotation: new THREE.Quaternion() };
     if (zone) {
-      const side = zone === "material" ? -1 : 1;
-      this.spawn.position.set(side * 680, 0, 150);
-      this.spawn.rotation.setFromAxisAngle(new THREE.Vector3(0, 1, 0), side * Math.PI / 2);
-      this.spawn.tangent.set(side, 0, 0); this.spawn.right.set(0, 0, -side);
+      // Face the RUN BUILD / SALT EXIT ramps along their approach axis.
+      if (zone === "material") this.spawn.position.set(-807, 0, 175);
+      else this.spawn.position.set(730, 0, 197);
+      this.spawn.rotation.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+      this.spawn.tangent.set(0, 0, -1);
+      this.spawn.right.set(-1, 0, 0);
     }
     this.checkpoints = [0, 0.25, 0.5, 0.75].map(ratio => {
       const sampleIndex = Math.floor(ratio * this.samples.length);

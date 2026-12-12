@@ -63,6 +63,19 @@ function buildClassicModel(spec: VehicleSpec, buggy: boolean): VehicleModel {
   const lens = surface(0xffb446, 0.23, 0.1);
   lens.emissive.setHex(0xff7300);
   lens.emissiveIntensity = 0.65;
+  // Analytic sky/ground reflection, without rendering a dynamic cube map.
+  for (const finish of [steel, navy, orange]) {
+    finish.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `
+        vec3 ray = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
+        float sky = smoothstep(-0.2, 0.35, ray.y);
+        float rim = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0);
+        vec3 reflection = mix(vec3(0.13,0.10,0.08), vec3(0.48,0.68,0.96), sky);
+        outgoingLight += reflection * (0.32 * metalnessFactor + 0.28 * rim * rim);
+        #include <opaque_fragment>
+      `);
+    };
+  }
   const frame = buggy ? steel : navy;
   function mesh(
     g: THREE.BufferGeometry,

@@ -48,6 +48,7 @@ export class DrivingSession {
         context.scene,
         VEHICLES[this.vehicleId],
         this.definition.surface,
+        !context.shadows,
       );
       this.lastSafeSample = track.spawn;
     } catch (error) {

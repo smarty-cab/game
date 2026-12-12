@@ -1,12 +1,12 @@
 import type { EnvironmentProfile } from "../rendering/profile";
 import { BONNEVILLE_SUN_DIRECTION } from "../bonneville-light";
 export const nightYard: EnvironmentProfile = {
-  background: 0x07101c,
-  fogDensity: 0.0065,
-  lowFogDensity: 0.009,
+  background: 0x344360,
+  fogDensity: 0.0048,
+  lowFogDensity: 0.006,
   skyColor: 0x9cc8ff,
-  groundColor: 0x151c14,
-  ambientIntensity: 1.65,
+  groundColor: 0x69768b,
+  ambientIntensity: 1.95,
   sunColor: 0xffe0bb,
   sunIntensity: 3.2,
   sunOffset: [-24, 38, -18],

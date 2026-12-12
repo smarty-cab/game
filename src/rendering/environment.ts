@@ -1,4 +1,6 @@
+import { pixelBudget, ResolutionScale } from "../app/quality";
 import * as THREE from "three";
+import { skylineMaterial, twilightSky } from "./night-surfaces";
 import type { EnvironmentProfile } from "./profile";
 export type { EnvironmentProfile } from "./profile";
 export function createEnvironment(
@@ -11,10 +13,15 @@ export function createEnvironment(
     antialias: !lightSpeed,
     powerPreference: "high-performance",
   });
-  renderer.setPixelRatio(
-    lightSpeed ? 1 : Math.min(window.devicePixelRatio, pixelRatioLimit),
-  );
-  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  const scale = new ResolutionScale();
+  function resizeBuffer() {
+    const { innerWidth, innerHeight, devicePixelRatio } = window;
+    const limit = Math.min(devicePixelRatio, lightSpeed ? 1 : pixelRatioLimit);
+    const ratio = pixelBudget(innerWidth, innerHeight, limit, lightSpeed) * scale.value;
+    renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio);
+    canvas.classList.toggle("economy", lightSpeed || scale.value < 1);
+  }
+  resizeBuffer();
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -49,13 +56,13 @@ export function createEnvironment(
   keyLight.shadow.bias = -0.00015;
   scene.add(hemisphere, keyLight, keyLight.target);
 
+  const sky = twilightSky();
+  sky.renderOrder = 100;
+  scene.add(sky);
   function buildHorizon(count: number): THREE.Object3D {
     const group = new THREE.Group();
     const geometry = new THREE.BoxGeometry(1, 1, 1);
-    const material = new THREE.MeshStandardMaterial({
-      color: 0x0b1f36,
-      roughness: 0.95,
-    });
+    const material = skylineMaterial();
     const buildings = new THREE.InstancedMesh(geometry, material, count);
     const matrix = new THREE.Matrix4();
     const rotation = new THREE.Quaternion();
@@ -80,6 +87,13 @@ export function createEnvironment(
     }
     buildings.instanceMatrix.needsUpdate = true;
     group.add(buildings);
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(460, 460),
+      new THREE.MeshBasicMaterial({ color: 0x142238, toneMapped: false }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -1;
+    group.add(floor);
     return group;
   }
 
@@ -99,7 +113,7 @@ export function createEnvironment(
 
   const shadowOffset = new THREE.Vector3(-24, 38, -18);
   function apply(profile: EnvironmentProfile): void {
-    horizonVisible = profile.cityHorizon;
+    sky.visible = horizonVisible = profile.cityHorizon;
     if (cityHorizon) cityHorizon.visible = horizonVisible;
     scene.background = new THREE.Color(profile.background);
     scene.fog = new THREE.FogExp2(
@@ -128,21 +142,25 @@ export function createEnvironment(
     resize() {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(
-        lightSpeed ? 1 : Math.min(window.devicePixelRatio, pixelRatioLimit),
-      );
-      renderer.setSize(window.innerWidth, window.innerHeight, false);
+      resizeBuffer();
+    },
+    adapt(dt: number) {
+      if (scale.sample(dt)) resizeBuffer();
     },
     dispose() {
+      canvas.classList.remove("economy");
       clearTimeout(horizonTimer);
+      sky.geometry.dispose();
+      sky.material.dispose();
       if (cityHorizon) {
         cityHorizon.traverse((o) => {
           if (o instanceof THREE.Mesh) {
             o.geometry.dispose();
-            for (const m of Array.isArray(o.material)
-              ? o.material
-              : [o.material])
+            const materials = Array.isArray(o.material) ? o.material : [o.material];
+            for (const m of materials) {
+              if (m instanceof THREE.MeshBasicMaterial) m.map?.dispose();
               m.dispose();
+            }
           }
         });
         scene.remove(cityHorizon);

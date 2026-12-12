@@ -1,3 +1,4 @@
+import { TireEffects } from "./rendering/tire-effects";
 import * as THREE from "three";
 import type RAPIER from "@dimforge/rapier3d";
 import { QUADRO_SPEC, type VehicleSpec, type TrackSpec } from "./config";
@@ -13,6 +14,7 @@ export class GarageVehicle {
   readonly physics: VehiclePhysics;
   readonly presentation: VehicleVisual;
   private readonly exhaust: ExhaustEffect | null;
+  private readonly tires: TireEffects;
   private disposed = false;
   constructor(
     world: RAPIER.World,
@@ -21,10 +23,12 @@ export class GarageVehicle {
     scene: THREE.Scene,
     readonly spec: VehicleSpec = QUADRO_SPEC,
     surface: SurfaceProvider = uniformSurface(track.surfaceGrip),
+    low = false,
   ) {
     this.physics = new VehiclePhysics(world, surface, spawn, spec);
     try {
       this.presentation = new VehicleVisual(spec, this.physics, scene);
+      this.tires = new TireEffects(scene, track.id === "bonneville", track.id === "gravel", low);
       this.exhaust = spec.turbo ? new ExhaustEffect(scene) : null;
     } catch (error) {
       this.physics.dispose();
@@ -70,7 +74,8 @@ export class GarageVehicle {
   syncVisual(alpha = 1): void {
     this.presentation.sync(alpha);
   }
-  updateEffects(dt: number, viewportHeight: number): void {
+  updateEffects(dt: number, viewportHeight: number, camera: THREE.Camera): void {
+    this.tires.update(this.physics, camera, dt);
     this.exhaust?.update(
       dt,
       this.visual,
@@ -91,11 +96,13 @@ export class GarageVehicle {
   reset(sample: TrackSample): void {
     this.physics.reset(sample);
     this.presentation.snap();
+    this.tires.clear();
     this.exhaust?.clear();
   }
   dispose(_scene?: THREE.Scene): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.tires.dispose();
     this.exhaust?.dispose();
     this.presentation.dispose();
     this.physics.dispose();

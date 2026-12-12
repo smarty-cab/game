@@ -26,6 +26,7 @@ export function createApp(project: GarageProject = garageProject) {
   const canvas = requiredElement<HTMLCanvasElement>("#game");
   const devParams = new URLSearchParams(window.location.search);
   const quality = browserQuality(devParams);
+  const adaptive = devParams.get("quality") !== "high" && devParams.get("smoke") !== "1";
   const touchDevice = quality.touch,
     lightSpeed = quality.lowRender,
     pixelRatioLimit = quality.pixelRatioLimit,
@@ -203,6 +204,7 @@ export function createApp(project: GarageProject = garageProject) {
         runtime.vehicle.updateEffects(
           frameDt,
           window.innerHeight * renderer.getPixelRatio(),
+          camera,
         );
         engineAudio.update(
           runtime.vehicle.speedKph(),
@@ -230,6 +232,7 @@ export function createApp(project: GarageProject = garageProject) {
         keyLight.position
           .copy(runtime.vehicle.visual.position)
           .add(shadowOffset);
+        if (adaptive) environment.adapt(frameDt);
         renderer.render(scene, camera);
 
         fpsFrames++;
@@ -327,6 +330,15 @@ export function createApp(project: GarageProject = garageProject) {
   }
 
   const scope = new Scope();
+  for (const button of document.querySelectorAll<HTMLButtonElement>("#zone-starts button")) {
+    const restart = () => {
+      devParams.set("zone", button.dataset.zone!);
+      switchTrack("bonneville");
+      canvas.focus();
+    };
+    button.addEventListener("click", restart);
+    scope.defer(() => button.removeEventListener("click", restart));
+  }
   scope.defer(() => {
     if (bodyClass) document.body.classList.remove(bodyClass);
   });

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { roadTexture } from "./rendering/night-surfaces";
 import RAPIER from "@dimforge/rapier3d";
 import type { TrackSpec } from "./config";
 import { trackRibbon, roadProfile, shoulderProfile, barrierProfile } from "./track-geometry";
@@ -89,7 +90,7 @@ export class TrackRuntime {
     this.samples = this.buildSamples();
     this.spawn = this.samples[2];
     this.chunkCount = Math.ceil(this.samples.length / renderOptions.chunkSamples);
-    this.roadMaterial = new THREE.MeshStandardMaterial({ color: this.spec.color, roughness: 0.92, metalness: 0.02 });
+    this.roadMaterial = new THREE.MeshStandardMaterial({ color: new THREE.Color(this.spec.color).multiplyScalar(2.2), map: roadTexture(spec.id === "gravel", !renderOptions.showProps), roughness: 0.82, metalness: 0.02 });
     this.shoulderMaterial = new THREE.MeshStandardMaterial({ color: this.spec.shoulderColor, roughness: 1 });
     this.checkpoints = [0, 0.25, 0.5, 0.75].map((ratio) => {
       const sampleIndex = Math.floor(this.samples.length * ratio) % this.samples.length;
@@ -182,6 +183,13 @@ export class TrackRuntime {
     const chunk = new THREE.Group();
     chunk.name = `cell:${chunkIndex}`;
     const road = new THREE.Mesh(trackRibbon(this.samples, indexes, roadProfile), this.roadMaterial);
+    const uv = [];
+    const repeats = Math.max(1, Math.round(this.samples.length / 4));
+    for (let row = 0; row <= indexes.length; row++) {
+      const v = (indexes[0] + row) * repeats / this.samples.length;
+      uv.push(0, v, 1, v);
+    }
+    road.geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     const shoulders = new THREE.Mesh(trackRibbon(this.samples, indexes, shoulderProfile), this.shoulderMaterial);
     const barriers = new THREE.Group();
     for (const side of [-1, 1]) {
@@ -275,6 +283,7 @@ export class TrackRuntime {
 
   dispose(scene: THREE.Scene): void {
     scene.remove(this.group);
+    this.roadMaterial.map?.dispose();
     disposeObject(this.group);
     // Templates may not have reached a streamed cell when switching early.
     for (const geometry of [this.markerGeometry, this.poleGeometry, this.lampGeometry]) geometry.dispose();

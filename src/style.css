@@ -279,3 +279,23 @@ html, body, #app { overscroll-behavior: none; }
   .track-picker { left: 152px; right: 228px; bottom: 10px; }
   .vehicle-picker { max-height: calc(100dvh - 198px); }
 }
+
+#game.economy ~ .telemetry,
+#game.economy ~ .track-picker .track-button {
+  backdrop-filter: none;
+}
+
+#zone-starts { display: none; }
+.salt-world #zone-starts { display: flex; gap: 3px; }
+#zone-starts button {
+  flex: 1;
+  padding: 0 2px;
+  min-height: 44px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  font: 600 11px system-ui;
+  color: var(--ink);
+  cursor: pointer;
+}
+#zone-starts button:hover, #zone-starts button:focus-visible { border-color: var(--orange); }

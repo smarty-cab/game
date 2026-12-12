@@ -107,9 +107,15 @@ Before a production promotion, profile frame-time percentiles on target integrat
 GPUs, verify repeated switches/context recovery, and run longer rollover,
 barrier-impact and bank-transition tests. Current suspension visuals do not
 articulate the axle links, chassis collision is a simplified box, and wheel
-physics remains ray-cast. Fixed-step render interpolation and device-based quality
-selection are useful next steps if measurements justify them. The present
-low-cost selection uses network hints, which are not a GPU capability measure.
+physics remains ray-cast. The renderer interpolates fixed-step poses.
+Graphics and network pacing are independent. Four or fewer logical cores or
+at most 4 GB of reported device memory select reduced graphics. Use
+`?quality=low` to force this mode or `?quality=high` for fixed high quality.
+The WebGL 2 drawing buffer is capped at 1 MP in low mode and 2.4 MP otherwise.
+Auto and low modes reduce resolution after slow two-second sampling windows
+(below 29 fps) and recover after three consecutive windows above 52 fps.
+The minimum linear scale is 60%. The HTML HUD and 60 Hz simulation remain
+independent of this scale. Test sustained frame times on real hardware.
 Vite still reports the existing large Three.js chunk; hashed engine assets and
 the separate Rapier WASM should receive compression and immutable caching at
 deployment. No extra rendering or physics libraries were added.
@@ -261,8 +267,8 @@ whole-period translations through ±9 km must preserve the image, and recenterin
 must not shift the nearby pattern. Its default baseline is revision `841d843`.
 
 Open `?track=bonneville`, `?track=bonneville&zone=material` or
-`?track=bonneville&zone=shadcn`. The side links start on clear salt at the relevant
-entrance. Drive sideways to explore; wheel/pinch can pull the drone back to 1200 m,
+`?track=bonneville&zone=shadcn`. The side links and Bonneville zone buttons start a new drive facing the
+RUN BUILD or SALT EXIT ramp. Hold W to climb onto the button; wheel/pinch can pull the drone back to 1200 m,
 and dragging up reaches a top-down angle. Centre view/F restores the chase camera.
 There is no React, Material UI or shadcn runtime dependency: these are procedural
 3D interpretations of the design languages.
@@ -334,7 +340,7 @@ distance scales with zoom to prevent coplanar-surface flicker at large distances
 
 ### Verification
 
-`bun run verify` includes 34 tests, JSON budgets/schema, a 1000-candidate residency
+`bun run verify` includes 37 tests, JSON budgets/schema, a 1000-candidate residency
 cap, shared geometry and the existing driving regressions. Optional browser scripts
 use an existing Playwright installation via `PLAYWRIGHT_MODULE_PATH`:
 
