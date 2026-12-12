@@ -1,3 +1,4 @@
+import { softwareView } from "../rendering/software";
 import { Scope } from "../core/scope";
 import { browserQuality } from "./quality";
 import { bindBrowserInput } from "../input/browser-input";
@@ -23,15 +24,48 @@ import { DrivingSession } from "../experiences/driving-session";
 import { grounds, garageProject, type GarageProject } from "../projects/garage";
 import { GameLoop } from "../core/game-loop";
 export function createApp(project: GarageProject = garageProject) {
-  const canvas = requiredElement<HTMLCanvasElement>("#game");
+  let canvas = requiredElement<HTMLCanvasElement>("#game");
   const devParams = new URLSearchParams(window.location.search);
   const quality = browserQuality(devParams);
-  const adaptive = devParams.get("quality") !== "high" && devParams.get("smoke") !== "1";
+  const adaptive =
+    devParams.get("quality") !== "high" && devParams.get("smoke") !== "1";
+  let gl =
+    devParams.get("renderer") === "cpu"
+      ? null
+      : canvas.getContext("webgl2", {
+          antialias: !quality.lowRender,
+          powerPreference: "high-performance",
+          alpha: false,
+        });
+  // Software GL runs the full GPU shading pipeline on the host CPU. Use our
+  // simpler 3D pipeline there unless the caller explicitly requests WebGL.
+  if (gl && !devParams.has("renderer") && devParams.get("quality") !== "high") {
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    if (
+      info &&
+      /swiftshader|llvmpipe|softpipe/i.test(
+        gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
+      )
+    ) {
+      const replacement = canvas.cloneNode(false) as HTMLCanvasElement;
+      canvas.replaceWith(replacement);
+      canvas = replacement;
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+      gl = null;
+    }
+  }
+  canvas.dataset.renderer = gl ? "webgl" : "cpu";
+  const software = gl ? null : softwareView(canvas);
   const touchDevice = quality.touch,
-    lightSpeed = quality.lowRender,
+    lightSpeed = !gl || quality.lowRender,
     pixelRatioLimit = quality.pixelRatioLimit,
     trackRenderOptions = quality.options;
-  const environment = createEnvironment(canvas, lightSpeed, pixelRatioLimit);
+  const environment = createEnvironment(
+    canvas,
+    lightSpeed,
+    pixelRatioLimit,
+    gl,
+  );
   const { renderer, scene, camera, shadowOffset, keyLight } = environment;
   const themeBridge = new ThemeBridge();
   const engineAudio = new EngineAudio();
@@ -129,7 +163,6 @@ export function createApp(project: GarageProject = garageProject) {
     runtime = createRuntime(trackId);
     updateCamera(runtime, 0);
     hud.selectTrack(trackId);
-    showNotice(`${TRACKS[trackId].code} · ${TRACKS[trackId].name}`);
   }
 
   function resetVehicle(
@@ -201,11 +234,7 @@ export function createApp(project: GarageProject = garageProject) {
       render(frameDt, alpha, now) {
         if (!runtime) return;
         runtime.vehicle.syncVisual(alpha);
-        runtime.vehicle.updateEffects(
-          frameDt,
-          window.innerHeight * renderer.getPixelRatio(),
-          camera,
-        );
+        runtime.vehicle.updateEffects(frameDt, canvas.height, camera);
         engineAudio.update(
           runtime.vehicle.speedKph(),
           runtime.vehicle.engineLoad,
@@ -233,7 +262,8 @@ export function createApp(project: GarageProject = garageProject) {
           .copy(runtime.vehicle.visual.position)
           .add(shadowOffset);
         if (adaptive) environment.adapt(frameDt);
-        renderer.render(scene, camera);
+        if (software) software(runtime, camera, scene);
+        else renderer?.render(scene, camera);
 
         fpsFrames++;
         if (now - fpsStartedAt >= 650) {
@@ -307,6 +337,7 @@ export function createApp(project: GarageProject = garageProject) {
         ? (requestedTrack as TrackId)
         : project.initialTrack;
     switchTrack(initialTrack);
+
     environment.streamHorizonAfterFirstPaint();
     if (import.meta.env.DEV)
       installDebugAdapter({
@@ -330,7 +361,9 @@ export function createApp(project: GarageProject = garageProject) {
   }
 
   const scope = new Scope();
-  for (const button of document.querySelectorAll<HTMLButtonElement>("#zone-starts button")) {
+  for (const button of document.querySelectorAll<HTMLButtonElement>(
+    "#zone-starts button",
+  )) {
     const restart = () => {
       devParams.set("zone", button.dataset.zone!);
       switchTrack("bonneville");

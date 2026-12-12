@@ -13,7 +13,7 @@ export function installDebugAdapter(context: {
   drone: DroneCamera;
   driveControls: DriveControls;
   engineAudio: EngineAudio;
-  renderer: THREE.WebGLRenderer;
+  renderer: THREE.WebGLRenderer | null;
   camera: THREE.PerspectiveCamera;
   shadowOffset: THREE.Vector3;
   currentInput(): DriveInput;
@@ -82,10 +82,10 @@ export function installDebugAdapter(context: {
         },
         vehicle: context.runtime.vehicle.spec.id,
         vehicleInstance: context.runtime.vehicle.visual.uuid,
-        drawCalls: renderer.info.render.calls,
-        triangles: renderer.info.render.triangles,
-        geometries: renderer.info.memory.geometries,
-        textures: renderer.info.memory.textures,
+        drawCalls: renderer?.info.render.calls ?? 0,
+        triangles: renderer?.info.render.triangles ?? 0,
+        geometries: renderer?.info.memory.geometries ?? 0,
+        textures: renderer?.info.memory.textures ?? 0,
         boost: context.runtime.vehicle.boost,
         exhaustParticles: context.runtime.vehicle.exhaustParticles,
         audioState: engineAudio.state,

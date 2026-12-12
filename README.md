@@ -30,7 +30,18 @@ bun run build
 bun run preview
 ```
 
-Open the local URL printed by Vite. Controls:
+Open the local URL printed by Vite. For a portable copy, run
+`node scripts/standalone.mjs` and open `.artifacts/HinddY.html` in a recent
+browser with import map support. It includes the scripts, WASM and world data.
+
+Open **Garage** with the top-left button or **H**. **Drive** lists the tracks,
+vehicles and direct starts at Salt, Material and shadcn. **Settings** includes
+audio, cruise control, joystick visibility, input help and frame rate.
+Press **Esc** or **H**, click outside, or start driving to close the panel.
+The joystick defaults to on for coarse pointers. Desktop players can enable
+it in Settings.
+
+### Controls
 
 - `W` / `ArrowUp`: hold for manual throttle; tap to start when Cruise is selected
 - `S` / `ArrowDown`: brake/reverse in Manual; stop and cancel Cruise
@@ -84,7 +95,7 @@ performance claims; drag and track conditions affect achievable speeds.
 
 Rigid model parts are baked by material; the four animated wheels share geometry.
 Measured model budgets (excluding the shadow pass): Quadro 13,152 triangles /
-18 mesh draws; BuggY 12,820 triangles / 24 mesh draws. Tests enforce finite
+18 mesh draws; BuggY 15,240 triangles / 21 mesh draws. Tests enforce finite
 geometry, tyre radius, shared wheel buffers and an 18k triangle / 24 draw ceiling.
 
 ## Maintenance notes from this refinement
@@ -108,6 +119,12 @@ GPUs, verify repeated switches/context recovery, and run longer rollover,
 barrier-impact and bank-transition tests. Current suspension visuals do not
 articulate the axle links, chassis collision is a simplified box, and wheel
 physics remains ray-cast. The renderer interpolates fixed-step poses.
+
+WebGL 2 is the primary renderer. With unavailable or software GL, a CPU
+rasterizer uses the same scene, camera and vehicle geometry with simpler
+lighting, projected shadows and a 590k pixel cap. Use `?renderer=cpu` to
+test it. `?renderer=webgl` allows software GL if the context exists.
+
 Graphics and network pacing are independent. Four or fewer logical cores or
 at most 4 GB of reported device memory select reduced graphics. Use
 `?quality=low` to force this mode or `?quality=high` for fixed high quality.
@@ -204,8 +221,8 @@ rendering cost. No new dependencies were added.
 A startup issue was reproduced at https://hinddy.vercel.app: with the volume
 slider focused, holding W left Quadro at 0 km/h; removing focus allowed it to
 accelerate. The input handler now accepts WASD/Shift from range/select controls
-while preserving their native arrow-key editing and actual text entry. Pointer
-selection of settings returns focus to the canvas. The updated Vercel deployment
+while preserving their native arrow-key editing and actual text entry. Closing
+the garage returns focus to the canvas. The updated Vercel deployment
 was checked again: Quadro now accelerates with the volume slider focused.
 
 Validation of the previous button pad: 17 unit tests, TypeScript and production build passed. Browser checks
@@ -340,7 +357,7 @@ distance scales with zoom to prevent coplanar-surface flicker at large distances
 
 ### Verification
 
-`bun run verify` includes 37 tests, JSON budgets/schema, a 1000-candidate residency
+`bun run verify` includes 41 tests, JSON budgets/schema, a 1000-candidate residency
 cap, shared geometry and the existing driving regressions. Optional browser scripts
 use an existing Playwright installation via `PLAYWRIGHT_MODULE_PATH`:
 

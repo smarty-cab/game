@@ -75,6 +75,65 @@ export function bindBrowserInput(
     showNotice,
     updateDriveUI,
   } = hud;
+  const focusButton = requiredElement<HTMLButtonElement>("#focus-view");
+  const garage = requiredElement("#garage");
+  const closeButton = requiredElement<HTMLButtonElement>("#close-garage");
+  const padOption = requiredElement<HTMLInputElement>("#show-pad");
+  const panels = garage.querySelectorAll<HTMLButtonElement>("[data-panel]");
+  function selectPanel(id: string) {
+    for (const button of panels) {
+      const selected = id === button.dataset.panel;
+      button.setAttribute("aria-pressed", String(selected));
+      requiredElement("#" + button.dataset.panel).hidden = !selected;
+    }
+  }
+  function showGarage(open: boolean) {
+    garage.hidden = !open;
+    document.body.classList.toggle("garage-open", open);
+    focusButton.setAttribute("aria-expanded", String(open));
+    if (open) {
+      drivePad.clear();
+      driveControls.releaseKeys();
+      droneGestures.clear();
+      selectPanel("route");
+      requiredElement(".garage-body").scrollTop = 0;
+      closeButton.focus({ preventScroll: true });
+    } else canvas.focus({ preventScroll: true });
+  }
+  function setPad() {
+    drivePad.clear();
+    document.body.classList.toggle("with-pad", padOption.checked);
+  }
+  padOption.checked = matchMedia("(any-pointer: coarse)").matches;
+  setPad();
+  on(padOption, "change", setPad);
+  for (const button of panels)
+    on(button, "click", () => selectPanel(button.dataset.panel!));
+  on(focusButton, "click", () => showGarage(!!garage.hidden));
+  on(closeButton, "click", () => showGarage(false));
+  on(document, "pointerdown", (event) => {
+    if (
+      !garage.hidden &&
+      event.target instanceof Node &&
+      !garage.contains(event.target) &&
+      !focusButton.contains(event.target)
+    )
+      showGarage(false);
+  });
+  on(garage, "click", (event) => {
+    if (
+      event.target instanceof Element &&
+      event.target.closest(
+        "[data-zone], [data-track], [data-vehicle], #cruise-toggle",
+      )
+    )
+      showGarage(false);
+  });
+  scope.defer(() => {
+    garage.hidden = true;
+    document.body.classList.remove("garage-open", "with-pad");
+    focusButton.setAttribute("aria-expanded", "false");
+  });
   on(window, "pointerdown", unlockAudio);
   on(soundButton, "click", () => {
     const muted = engineAudio.toggleMute();
@@ -93,17 +152,12 @@ export function bindBrowserInput(
     context.devInput = null;
     if (context.runtime) context.runtime.vehicle.boost = 0;
     updateDriveUI();
-    driveModeControl.blur();
-    canvas.focus({ preventScroll: true });
   });
   on(cruiseSpeedControl, "input", () => {
     driveControls.setSpeed(Number(cruiseSpeedControl.value));
     updateDriveUI();
   });
-  on(cruiseSpeedControl, "pointerup", () =>
-    canvas.focus({ preventScroll: true }),
-  );
-  on(volumeControl, "pointerup", () => canvas.focus({ preventScroll: true }));
+
   on(cruiseButton, "click", () => {
     if (driveControls.active) cancelDriving();
     else driveControls.start();
@@ -187,6 +241,15 @@ export function bindBrowserInput(
     )
       return;
     unlockAudio();
+    if (
+      event.code === "KeyH" &&
+      !event.repeat &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey
+    )
+      showGarage(!!garage.hidden);
+    if (!garage.hidden && event.code === "Escape") showGarage(false);
     if (event.code === "KeyR" && !event.repeat) context.resetRequested = true;
     if (event.code === "KeyF" && !event.repeat) {
       drone.recenter();
@@ -194,6 +257,8 @@ export function bindBrowserInput(
       showNotice("Drone centred behind the vehicle");
     }
     if (driveControls.keyDown(event.code, event.repeat)) {
+      if (!garage.hidden && !event.repeat && !event.code.startsWith("Shift"))
+        showGarage(false);
       event.preventDefault();
       context.devInput = null;
     }

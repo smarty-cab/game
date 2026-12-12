@@ -1,7 +1,7 @@
 import { Scope } from "./core/scope";
 import * as THREE from "three";
 
-const defaultElevation = Math.atan2(3.9, 6.6);
+const defaultElevation = Math.atan2(2.84, 6.3);
 
 /** A single camera rig: all orbit angles remain relative to the moving vehicle. */
 export class DroneCamera {
@@ -12,7 +12,7 @@ export class DroneCamera {
   private returnDelay = 0;
   yaw = 0;
   elevation = defaultElevation;
-  radius = Math.hypot(6.6, 3.9);
+  radius = Math.hypot(6.3, 2.84);
   maxRadius = 20;
 
   orbit(dx: number, dy: number): void {
@@ -38,7 +38,7 @@ export class DroneCamera {
   recenter(): void {
     this.yaw = 0;
     this.elevation = defaultElevation;
-    this.radius = Math.hypot(6.6, 3.9);
+    this.radius = Math.hypot(6.3, 2.84);
     this.returnDelay = 0;
     this.snap = true;
   }

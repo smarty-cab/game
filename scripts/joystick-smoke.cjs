@@ -64,7 +64,8 @@ const output = process.env.SCREENSHOT_DIR;
     await page.click('#vehicle-reset'); await settle(700);
     if (output) await page.screenshot({ path: output + '/analog-landscape.jpg', type: 'jpeg', quality: 85 });
     await page.setViewportSize({ width: 768, height: 1024 }); await settle(250);
-    const rects = await Promise.all(['.drive-dock', '.nitro-dock', '.track-picker'].map(selector => page.locator(selector).boundingBox()));
+    assert.equal(await page.locator('.track-picker').isVisible(), false);
+    const rects = await Promise.all(['.drive-dock', '.nitro-dock', '.telemetry', '.drive-tools', '.topbar'].map(selector => page.locator(selector).boundingBox()));
     for (const r of rects) assert.ok(r.x >= 0 && r.x + r.width <= 768 && r.y + r.height <= 1024);
     for (let a = 0; a < rects.length; a++) for (let b = a + 1; b < rects.length; b++) {
       const x = rects[a], y = rects[b]; assert.ok(x.x + x.width <= y.x || y.x + y.width <= x.x || x.y + x.height <= y.y || y.y + y.height <= x.y);
@@ -76,7 +77,8 @@ const output = process.env.SCREENSHOT_DIR;
       await page.waitForFunction(() => window.__hinddy?.snapshot()); await settle(700);
       await stick(0, -1, true); await settle(1200); s = await snapshot(); assert.ok(s.speedKph > 10);
       await stick(.6, -.6); s = await snapshot(); assert.ok(Math.abs(s.steeringControlAngle) > .05);
-      await up(1); await page.locator('#sound-volume').focus(); await page.keyboard.down('KeyW'); await settle(300);
+      await up(1); await page.click('#focus-view'); await page.click('[data-panel="settings"]');
+      await page.locator('#sound-volume').focus(); await page.keyboard.down('KeyW'); await settle(300);
       assert.equal((await snapshot()).driveInput.throttle, 1); await page.keyboard.up('KeyW');
       results.push({ track, vehicle, speed: Math.round(s.speedKph), steering: s.steeringControlAngle });
     }

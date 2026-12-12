@@ -22,6 +22,24 @@ function wedgeGeometry(): THREE.BufferGeometry {
   g.setIndex([0,2,1,1,2,3, 2,4,3,3,4,5, 0,4,2, 1,3,5, 0,1,4,1,5,4]);
   g.computeVertexNormals(); return g.toNonIndexed();
 }
+// All ramps share one paint mesh. Its local slope matches the physical wedge.
+function approachMarks(): THREE.BufferGeometry {
+  const vertices:number[]=[];
+  function stripe(x:number,z:number,dx:number,dz:number,width:number){
+    const l=Math.hypot(dx,dz), u=-dz*width/(2*l),v=dx*width/(2*l);
+    const point=(a:number,b:number)=>vertices.push(a,.51-b,b);
+    point(x-u,z-v); point(x+u,z+v); point(x+dx-u,z+dz-v);
+    point(x+u,z+v); point(x+dx+u,z+dz+v); point(x+dx-u,z+dz-v);
+  }
+  for(const side of [-1,1]){
+    stripe(.46*side,-.49,0,.98,.014);
+    for(const z of [-.25,0,.25])stripe(0,z-.04,side*.14,.08,.04);
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
 type Piece = { owner: number; x: number; y: number; z: number; w: number; h: number; d: number };
 type Batch = { mesh: THREE.InstancedMesh; pieces: Piece[]; states: THREE.InstancedBufferAttribute; reveals: THREE.InstancedBufferAttribute; rounded: boolean };
 type Component = { spec: UIElement; colliders: { collider: RAPIER.Collider; y: number; size?: [number, number, number] }[]; selected: boolean; state: UIState; depression: number; maxDepression: number; occupied: boolean; pulse: number };
@@ -58,16 +76,16 @@ export class UIWorld {
     const capacity = Math.max(1, bundle.elements.length * 8);
     const rounded = roundedPanelGeometry(this.radius), wedge = wedgeGeometry();
     this.readHull(rounded);
-    for (const role of ["surface", "accent", "border", "text", "ramp"] as const) {
-      const geometry = (role === "ramp" ? wedge : rounded).clone();
+    for (const role of ["surface", "accent", "border", "text", "ramp", "paint"] as const) {
+      const geometry = role === "paint" ? approachMarks() : (role === "ramp" ? wedge : rounded).clone();
       const state = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1);
       const reveal = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1);
       state.setUsage(THREE.DynamicDrawUsage); reveal.setUsage(THREE.DynamicDrawUsage);
       geometry.setAttribute("uiState", state); geometry.setAttribute("uiReveal", reveal);
-      const mesh = new THREE.InstancedMesh(geometry, theme.materials[role === "ramp" ? "border" : role], capacity);
-      mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = shadows; mesh.receiveShadow = shadows;
+      const mesh = new THREE.InstancedMesh(geometry, theme.materials[role === "paint" ? "text" : role === "ramp" ? "border" : role], capacity);
+      mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = shadows && role !== "paint"; mesh.receiveShadow = shadows;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      this.batches.push({ mesh, pieces: [], states: state, reveals: reveal, rounded: role !== "ramp" });
+      this.batches.push({ mesh, pieces: [], states: state, reveals: reveal, rounded: role !== "ramp" && role !== "paint" });
       this.group.add(mesh);
     }
     rounded.dispose(); wedge.dispose();
@@ -145,8 +163,8 @@ export class UIWorld {
     const component: Component = { spec, colliders: [], selected: spec.state === "selected", state: spec.state ?? "idle", depression: 0,
       maxDepression: Math.min(.16, spec.h * .18, (spec.h - support) * .45), occupied: false, pulse: 0 };
     this.components.push(component);
-    const piece = (role: MaterialRole | "ramp", x: number, y: number, z: number, w: number, h: number, d: number, collider = false) => {
-      const batch = this.batches[({ surface: 0, accent: 1, border: 2, text: 3, ramp: 4 })[role]];
+    const piece = (role: MaterialRole | "ramp" | "paint", x: number, y: number, z: number, w: number, h: number, d: number, collider = false) => {
+      const batch = this.batches[({ surface: 0, accent: 1, border: 2, text: 3, ramp: 4, paint: 5 })[role]];
       const p = { owner, x, y, z, w, h, d };
       const i = batch.pieces.push(p) - 1; batch.mesh.count = batch.pieces.length;
       this.writePiece(batch, i, p, 0);
@@ -160,6 +178,7 @@ export class UIWorld {
     if (spec.ramp) {
       const w = Math.min(12, spec.w * .55), d = Math.max(7, spec.h * 9), z = spec.z + spec.d / 2 + d / 2 - .12;
       piece("ramp", spec.x, 0, z, w, spec.h + .04, d);
+      piece("paint", spec.x, 0, z, w, spec.h + .04, d);
       const vertices = new Float32Array([-w/2,0,-d/2, w/2,0,-d/2, -w/2,spec.h+.04,-d/2, w/2,spec.h+.04,-d/2, -w/2,0,d/2, w/2,0,d/2]);
       const desc = RAPIER.ColliderDesc.convexHull(vertices)!;
       desc.setTranslation(spec.x, 0, z).setFriction(.95);

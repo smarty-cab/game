@@ -21,7 +21,6 @@
     --panel: color-mix(in srgb, var(--surface) 92%, transparent); --orange-soft: color-mix(in srgb, var(--accent) 18%, transparent); }
 }
 #boost-status, #boost-status.is-boosting { color: var(--accent); }
-.vehicle-picker, .telemetry, .track-button, .drive-tools button { border-radius: var(--radius); }
 .vehicle-options button, .drive-mode-label select, .sound-controls button, #cruise-toggle {
   background: var(--panel-strong); color: var(--text); border-color: var(--border); border-radius: calc(var(--radius) * .6);
 }
@@ -29,4 +28,4 @@
 .stick-label, .touch-hint { color: var(--text); }
 .drive-pad.is-held { border-color: var(--accent); }
 #nitro-button { background: radial-gradient(circle at 35% 25%, var(--accent), var(--surface) 85%); color: var(--text); border-color: var(--accent); }
-.salt-world h1, .salt-world .eyebrow { color: var(--accent); }
+.salt-world h1 { color: var(--accent); }

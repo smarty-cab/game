@@ -22,7 +22,7 @@ const fs = require('node:fs');
     await page.waitForFunction(() => window.__hinddy?.snapshot()?.worlds?.resident.includes('salt'));
     await page.evaluate(() => window.__hinddy.teleport(-550, 150));
     await page.waitForFunction(() => window.__hinddy.snapshot().worlds.pending.includes('material'));
-    await page.click('[data-track="yard"]');
+    await page.click('#focus-view'); await page.click('[data-track="yard"]');
     const colliders = await page.evaluate(() => window.__hinddy.snapshot().physicsColliders);
     await page.waitForTimeout(2400); s = await page.evaluate(() => window.__hinddy.snapshot());
     assert.equal(s.worlds, null); assert.equal(s.physicsColliders, colliders); assert.equal(s.theme.name, 'salt');

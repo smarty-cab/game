@@ -58,6 +58,7 @@ function buildClassicModel(spec: VehicleSpec, buggy: boolean): VehicleModel {
   const steel = surface(0xb7c8d7, 0.32, 0.65);
   const dark = surface(0x202936, 0.65, 0.22);
   const orange = surface(0xff790c, 0.37, 0.12);
+  orange.emissive.setHex(0x491900);
   const leather = surface(buggy ? 0x12315c : 0xff790c, 0.68);
   const rubber = surface(0x171b22, 0.94);
   const lens = surface(0xffb446, 0.23, 0.1);
@@ -66,14 +67,18 @@ function buildClassicModel(spec: VehicleSpec, buggy: boolean): VehicleModel {
   // Analytic sky/ground reflection, without rendering a dynamic cube map.
   for (const finish of [steel, navy, orange]) {
     finish.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        `
         vec3 ray = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
         float sky = smoothstep(-0.2, 0.35, ray.y);
         float rim = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0);
         vec3 reflection = mix(vec3(0.13,0.10,0.08), vec3(0.48,0.68,0.96), sky);
+        reflection += vec3(0.6,0.54,0.44) * (1.0-smoothstep(0.0,0.09,abs(ray.y)));
         outgoingLight += reflection * (0.32 * metalnessFactor + 0.28 * rim * rim);
         #include <opaque_fragment>
-      `);
+      `,
+      );
     };
   }
   const frame = buggy ? steel : navy;
@@ -254,8 +259,8 @@ function buildClassicModel(spec: VehicleSpec, buggy: boolean): VehicleModel {
       rod([x, 0.2, -0.84], [x, 0.64, 0.15], 0.027);
       rod([x, 1.33, -0.7], [-x, 0.38, -0.73], 0.025);
       box(
-        [0.16, 0.055, 0.48],
-        [(side * spec.trackWidthM) / 2, 0.47, -halfBase],
+        [0.26, 0.03, 0.54],
+        [(side * spec.trackWidthM) / 2, 0.385, -halfBase],
         dark,
         0.015,
       );
@@ -305,6 +310,49 @@ function buildClassicModel(spec: VehicleSpec, buggy: boolean): VehicleModel {
   for (const y of [0.07, 0.19])
     rod([0.4, y, -halfBase], [0.4, y + 0.16, -0.48], 0.012, dark);
   if (buggy) {
+    // Rear service panel, recessed lights, vented deck and skid plate.
+    // These parts share the chassis batches; tire blocks rotate with the wheels.
+    const tail = surface(0xa20e09, 0.24, 0.12);
+    tail.emissive.setHex(0xff1804);
+    tail.emissiveIntensity = 0.85;
+    box([1.13, 0.31, 0.23], [0, 0.49, -0.875], orange, 0.038);
+    box([0.59, 0.206, 0.025], [0, 0.49, -0.997], dark, 0.01);
+    for (let i = -2; i <= 2; i++)
+      box([0.51, 0.012, 0.026], [0, 0.49 + i * 0.035, -1.018], steel);
+    box([0.68, 0.15, 0.18], [0, 0.09, -0.91], steel, 0.026);
+    box([0.6, 0.044, 0.014], [0, 0.1, -1.004], dark);
+    rod([-0.58, 0.19, -1.05], [0.58, 0.19, -1.05], 0.031, navy);
+    for (const side of [-1, 1]) {
+      const x = side * 0.43;
+      box([0.217, 0.14, 0.04], [x, 0.5, -0.997], navy, 0.015);
+      box([0.175, 0.058, 0.022], [x, 0.514, -1.022], tail, 0.01);
+      box([0.146, 0.018, 0.02], [x, 0.47, -1.022], lens);
+      rod([x, 0.17, -1.05], [x, 0.04, -0.85], 0.025, navy);
+      box(
+        [0.065, 0.51, 0.034],
+        [side * 0.115, 0.838, -0.587],
+        orange,
+        0.009,
+      ).rotation.x = -0.15;
+      const fender = box(
+        [0.31, 0.055, 0.56],
+        [(side * spec.trackWidthM) / 2, 0.424, -halfBase],
+        orange,
+        0.012,
+      );
+      fender.rotation.x = -0.07;
+      for (const end of [-1, 1]) {
+        const z = halfBase * end;
+        rod([side * 0.44, 0.346, z], [side * 0.64, 0.045, z], 0.05, orange);
+        rod([side * 0.64, 0.045, z], [side * 0.72, -0.03, z], 0.026, steel);
+        rod(
+          [side * 0.43, 0.08, z - 0.22],
+          [side * 0.71, -0.03, z],
+          0.021,
+          navy,
+        );
+      }
+    }
     tube(
       [
         [0.25, 0.27, -0.5],
@@ -330,6 +378,20 @@ function buildClassicModel(spec: VehicleSpec, buggy: boolean): VehicleModel {
     wheelTemplate,
   );
   tire.rotation.y = Math.PI / 2;
+  if (buggy) {
+    tire.scale.z = 1.65;
+    const tread = new THREE.BoxGeometry(0.185, 0.021, 0.047);
+    for (let i = 0; i < 32; i++) {
+      const a = (i * Math.PI) / 16;
+      const block = mesh(
+        tread,
+        rubber,
+        [0, (radius - 0.016) * Math.cos(a), (radius - 0.016) * Math.sin(a)],
+        wheelTemplate,
+      );
+      block.rotation.set(a, i % 2 ? 0.19 : -0.19, 0);
+    }
+  }
   for (const side of [-1, 1]) {
     const rim = mesh(
       new THREE.TorusGeometry(radius - tireWidth * 1.65, 0.014, 6, 40),
@@ -341,7 +403,7 @@ function buildClassicModel(spec: VehicleSpec, buggy: boolean): VehicleModel {
   }
   const hub = mesh(
     new THREE.CylinderGeometry(0.062, 0.062, tireWidth * 2.9, 16),
-    navy,
+    buggy ? steel : navy,
     [0, 0, 0],
     wheelTemplate,
   );

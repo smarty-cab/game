@@ -42,6 +42,13 @@ function saltTexture(): { texture: THREE.CanvasTexture; average: THREE.Color } {
   const context = canvas.getContext("2d")!;
   const data = context.createImageData(512, 512);
   const cells = 7;
+  // Precompute wrapped seed positions once instead of hashing 4.7M times.
+  const seeds = Array.from({length:cells*cells},(_,i)=>{
+    const x=i%cells, y=Math.floor(i/cells);
+    return [.2+hash(x,y)*.6,.2+hash(x+19,y+31)*.6];
+  });
+  const sine = Float32Array.from({ length: 512 }, (_,i)=>Math.sin(i*Math.PI/256));
+  const wave = (i:number)=>sine[i & 511];
   const sum = [0, 0, 0];
   const wrap = (n: number) => (n % cells + cells) % cells;
   for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) {
@@ -50,15 +57,17 @@ function saltTexture(): { texture: THREE.CanvasTexture; average: THREE.Color } {
     let first = 100, second = 100;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const gx = cx + dx, gy = cy + dy;
-      const px = gx + 0.2 + hash(wrap(gx), wrap(gy)) * 0.6;
-      const py = gy + 0.2 + hash(wrap(gx) + 19, wrap(gy) + 31) * 0.6;
+      const seed = seeds[wrap(gx)+cells*wrap(gy)];
+      const px=gx+seed[0], py=gy+seed[1];
       const d = (px - u) ** 2 + (py - v) ** 2;
       if (d < first) { second = first; first = d; } else if (d < second) second = d;
     }
     const crack = 1 - THREE.MathUtils.smoothstep(second - first, 0.012, 0.085);
     // Smooth, periodic grain survives minification without random bright pixels.
-    const grain = Math.sin(x * Math.PI / 16) * Math.sin(y * Math.PI / 16);
-    const value = 236 - crack * 16 + grain * 0.8;
+    const grain = wave(44*x+7*y)*wave(39*y-11*x)+.7*wave(26*y+27*x);
+    const crust = wave(5*x+3*y)*wave(7*y-2*x)+.45*wave(11*x+9*y);
+    const ridge = 1-THREE.MathUtils.smoothstep(.02,.07,Math.abs(second-first-.093));
+    const value = 236 - crack * 19 + ridge * 5 + grain * 2.7 + crust * 3.8;
     const index = (y * 512 + x) * 4;
     data.data[index] = value;
     data.data[index + 1] = value - 2;
@@ -127,7 +136,7 @@ export class BonnevilleRuntime implements Pick<TrackRuntime,
     // Bound the sample cost and respect devices without anisotropic filtering.
     this.texture.anisotropy = Math.max(1, Math.min(8, maxAnisotropy));
     const material = new THREE.MeshStandardMaterial({
-      color: 0xeeebe3, map: this.texture,
+      color: 0xfffdfb, map: this.texture,
       roughness: 0.97, metalness: 0,
     });
     material.onBeforeCompile = shader => {
@@ -191,17 +200,17 @@ export class BonnevilleRuntime implements Pick<TrackRuntime,
             #include <colorspace_fragment>
           }`,      }));
     sky.name = "bonneville-sky";
-    sky.renderOrder = -1000;
+    sky.renderOrder = 1000;
     sky.raycast = () => {};
     this.group.add(sky);
     this.buildMountains();
     scene.add(this.group);
   }
 
-  async attachWorlds(world: RAPIER.World, scene: THREE.Scene, theme: ThemeBridge, renderer: THREE.WebGLRenderer, camera: THREE.Camera, shadows: boolean): Promise<void> {
+  async attachWorlds(world: RAPIER.World, scene: THREE.Scene, theme: ThemeBridge, renderer: THREE.WebGLRenderer | null, camera: THREE.Camera, shadows: boolean): Promise<void> {
     const { createGarageStreamer } = await import("./worlds/garage-streaming");
     if (this.disposed) return;
-    this.streamer = createGarageStreamer(world,scene,theme,shadows,()=>this.buildCourse(),group=>renderer.compileAsync(group,camera,scene));
+    this.streamer = createGarageStreamer(world,scene,theme,shadows,()=>this.buildCourse(),group=>renderer?.compileAsync(group,camera,scene) ?? Promise.resolve());
   }
   setViewRadius(radius: number): void { this.viewRadius = radius; }
 
@@ -209,16 +218,23 @@ export class BonnevilleRuntime implements Pick<TrackRuntime,
     // Two irregular, low silhouettes. No terrain streaming or distant collision.
     for (let layer = 0; layer < 2; layer++) {
       const vertices: number[] = [], colors: number[] = [], indices: number[] = [];
-      const count = 192, radius = 28000 + layer * 11000;
+      const count = 1024, radius = 28000 + layer * 11000;
+      function ridge(t:number, periods:number) {
+        const u=t*periods, i=Math.floor(u);
+        const sample=(k:number)=>hash(k%periods,periods+layer*7);
+        return THREE.MathUtils.lerp(sample(i),sample(i+1),u-i);
+      }
       for (let i = 0; i <= count; i++) {
-        const a = i / count * Math.PI * 2;
+        const a = (i % count) / count * Math.PI * 2;
         const envelope = 0.25 + 0.75 * Math.pow(Math.sin(a * 3 + layer) * 0.5 + 0.5, 2);
-        const height = (550 + hash(i % count, layer + 51) * 1150) * envelope;
+        const t=i/count;
+        const relief = 960*ridge(t,23)+530*ridge(t,81)+290*ridge(t,257)+125*ridge(t,743);
+        const height = (420+relief+layer*900)*envelope;
         const x = Math.sin(a) * radius, z = Math.cos(a) * radius;
         vertices.push(x, -60, z, x, height, z);
-        const shade = 0.76 + hash(i % count, layer + 4) * 0.12;
-        const color = new THREE.Color(layer ? 0xb5a3a0 : 0x858492).multiplyScalar(shade);
-        colors.push(color.r, color.g, color.b, color.r, color.g, color.b);
+        const shade = .83+.11*ridge(t,64)+.05*ridge(t,255);
+        const color = new THREE.Color(layer ? 0xcca999 : 0x73778b).multiplyScalar(shade);
+        colors.push(.62,.54,.52, color.r, color.g, color.b);
         if (i < count) { const k = i * 2; indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
       }
       const geometry = new THREE.BufferGeometry();

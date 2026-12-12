@@ -7,34 +7,49 @@ export function createEnvironment(
   canvas: HTMLCanvasElement,
   lightSpeed: boolean,
   pixelRatioLimit: number,
+  context: WebGL2RenderingContext | null,
 ) {
-  const renderer = new THREE.WebGLRenderer({
-    canvas,
-    antialias: !lightSpeed,
-    powerPreference: "high-performance",
-  });
+  const renderer =
+    context &&
+    new THREE.WebGLRenderer({
+      context,
+      canvas,
+      antialias: !lightSpeed,
+      powerPreference: "high-performance",
+    });
   const scale = new ResolutionScale();
   function resizeBuffer() {
     const { innerWidth, innerHeight, devicePixelRatio } = window;
     const limit = Math.min(devicePixelRatio, lightSpeed ? 1 : pixelRatioLimit);
-    const ratio = pixelBudget(innerWidth, innerHeight, limit, lightSpeed) * scale.value;
-    renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio);
+    const budget = pixelBudget(innerWidth, innerHeight, limit, lightSpeed);
+    const cpuLimit = Math.sqrt(590000 / Math.max(1, innerWidth * innerHeight));
+    const ratio = (renderer ? budget : Math.min(budget, cpuLimit)) * scale.value;
+    if (renderer) renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio);
+    else {
+      canvas.width = Math.floor(innerWidth * ratio);
+      canvas.height = Math.floor(innerHeight * ratio);
+    }
     canvas.classList.toggle("economy", lightSpeed || scale.value < 1);
   }
   resizeBuffer();
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
-  renderer.shadowMap.enabled = !lightSpeed;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
-
+  if (renderer) {
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = !lightSpeed;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+  }
   const scene = new THREE.Scene();
 
   scene.background = new THREE.Color(0x07101c);
   scene.fog = new THREE.FogExp2(0x07101c, lightSpeed ? 0.009 : 0.0065);
 
+  // Reserve space around the tyres for thumb controls on narrow screens.
+  function verticalFov(aspect: number) {
+    return 56 + 20 * THREE.MathUtils.smoothstep(1 - aspect, 0.18, 0.56);
+  }
   const camera = new THREE.PerspectiveCamera(
-    56,
+    verticalFov(window.innerWidth / window.innerHeight),
     window.innerWidth / window.innerHeight,
     0.08,
     620,
@@ -58,6 +73,7 @@ export function createEnvironment(
 
   const sky = twilightSky();
   sky.renderOrder = 100;
+  sky.name="twilight-sky";
   scene.add(sky);
   function buildHorizon(count: number): THREE.Object3D {
     const group = new THREE.Group();
@@ -91,6 +107,7 @@ export function createEnvironment(
       new THREE.PlaneGeometry(460, 460),
       new THREE.MeshBasicMaterial({ color: 0x142238, toneMapped: false }),
     );
+    floor.name="city-floor";
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -1;
     group.add(floor);
@@ -101,6 +118,7 @@ export function createEnvironment(
   let horizonVisible = true;
   let horizonTimer = 0;
   function streamHorizonAfterFirstPaint(): void {
+
     horizonTimer = window.setTimeout(
       () => {
         cityHorizon = buildHorizon(lightSpeed ? 24 : 56);
@@ -126,7 +144,7 @@ export function createEnvironment(
     keyLight.color.setHex(profile.sunColor);
     keyLight.intensity = profile.sunIntensity;
     shadowOffset.set(...profile.sunOffset);
-    renderer.toneMappingExposure = profile.exposure;
+    if (renderer) renderer.toneMappingExposure = profile.exposure;
     camera.near = profile.near;
     camera.far = profile.far;
     camera.updateProjectionMatrix();
@@ -141,6 +159,7 @@ export function createEnvironment(
     streamHorizonAfterFirstPaint,
     resize() {
       camera.aspect = window.innerWidth / window.innerHeight;
+      camera.fov = verticalFov(camera.aspect);
       camera.updateProjectionMatrix();
       resizeBuffer();
     },
@@ -156,7 +175,9 @@ export function createEnvironment(
         cityHorizon.traverse((o) => {
           if (o instanceof THREE.Mesh) {
             o.geometry.dispose();
-            const materials = Array.isArray(o.material) ? o.material : [o.material];
+            const materials = Array.isArray(o.material)
+              ? o.material
+              : [o.material];
             for (const m of materials) {
               if (m instanceof THREE.MeshBasicMaterial) m.map?.dispose();
               m.dispose();
@@ -166,7 +187,7 @@ export function createEnvironment(
         scene.remove(cityHorizon);
       }
       keyLight.shadow.map?.dispose();
-      renderer.dispose();
+      renderer?.dispose();
     },
   };
 }

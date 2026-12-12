@@ -11,6 +11,9 @@ export class VehicleVisual {
   private readonly previousRotation = new THREE.Quaternion();
   private readonly currentPosition = new THREE.Vector3();
   private readonly currentRotation = new THREE.Quaternion();
+  private readonly previousTravel = new Float32Array(4);
+  private readonly previousSpin = new Float32Array(4);
+  private previousSteer = 0;
   private disposed = false;
   constructor(
     spec: VehicleSpec,
@@ -32,6 +35,14 @@ export class VehicleVisual {
   capture(): void {
     const p = this.physics.body.translation(),
       q = this.physics.body.rotation();
+    this.previousSteer = this.physics.steeringAngle;
+    const controller = this.physics.controller;
+    for (let i = 0; i < this.wheels.length; i++) {
+      this.previousTravel[i] =
+        controller.wheelSuspensionLength(i) ??
+        this.physics.spec.suspensionRestM;
+      this.previousSpin[i] = controller.wheelRotation(i) ?? 0;
+    }
     this.previousPosition.set(p.x, p.y, p.z);
     this.previousRotation.set(q.x, q.y, q.z, q.w);
   }
@@ -57,18 +68,31 @@ export class VehicleVisual {
     this.model.steering.rotation[this.model.steeringAxis] =
       this.physics.steeringAngle * this.model.steeringRatio;
     const controller = this.physics.controller;
+    const steer = THREE.MathUtils.lerp(
+      this.previousSteer,
+      this.physics.steeringAngle,
+      alpha,
+    );
     for (let i = 0; i < this.wheels.length; i++) {
       const connection = controller.wheelChassisConnectionPointCs(i);
       if (!connection) continue;
       this.wheels[i].position.set(
         connection.x,
         connection.y -
-          (controller.wheelSuspensionLength(i) ??
-            this.physics.spec.suspensionRestM),
+          THREE.MathUtils.lerp(
+            this.previousTravel[i],
+            controller.wheelSuspensionLength(i) ??
+              this.physics.spec.suspensionRestM,
+            alpha,
+          ),
         connection.z,
       );
-      this.wheels[i].rotation.y = i < 2 ? this.physics.steeringAngle : 0;
-      this.model.wheels[i].rotation.x = controller.wheelRotation(i) ?? 0;
+      this.wheels[i].rotation.y = i < 2 ? steer : 0;
+      this.model.wheels[i].rotation.x = THREE.MathUtils.lerp(
+        this.previousSpin[i],
+        controller.wheelRotation(i) ?? 0,
+        alpha,
+      );
     }
   }
   get steeringAngle(): number {

@@ -12,6 +12,13 @@ export function createDrivingHUD(
   touchDevice: boolean,
 ) {
   const speedElement = requiredElement<HTMLElement>("#speed");
+  const trackName = requiredElement("#track-name");
+  const state = requiredElement("#driving-state");
+  const startTip = requiredElement("#start-tip");
+  startTip.hidden = false;
+  const tipTimer = window.setTimeout(() => {
+    startTip.hidden = true;
+  }, 8000);
   const fpsElement = requiredElement<HTMLElement>("#fps");
   const surfaceElement = requiredElement<HTMLElement>("#surface");
   const streamElement = requiredElement<HTMLElement>("#stream");
@@ -40,6 +47,7 @@ export function createDrivingHUD(
   const turboW = requiredElement<HTMLElement>("#turbo-w");
   let noticeTimer: number | null = null;
   function showNotice(message: string): void {
+    startTip.hidden = true;
     noticeElement.textContent = message;
     noticeElement.classList.add("is-visible");
     if (noticeTimer !== null) window.clearTimeout(noticeTimer);
@@ -112,6 +120,7 @@ export function createDrivingHUD(
       : "Nitro unavailable";
     surfaceElement.textContent = spec.surface;
     trackCodeElement.textContent = spec.code;
+    trackName.textContent = spec.name;
     speedElement.textContent = "0";
     lapElement.textContent = "0";
     checkpointElement.textContent = `2 / ${track.checkpoints.length}`;
@@ -142,7 +151,17 @@ export function createDrivingHUD(
     }
     const streamState = runtime.track.streamState;
     text(streamElement, `${streamState.ready} / ${streamState.total}`);
-    text(speedElement, String(Math.round(runtime.vehicle.speedKph())));
+    const speed = Math.round(runtime.vehicle.speedKph());
+    if (!startTip.hidden && speed > 1) startTip.hidden = true;
+    text(speedElement, String(speed));
+    const status =
+      runtime.vehicle.boost > 0.05
+        ? "Nitro"
+        : driveControls.active
+          ? "Cruise"
+          : "";
+    if (state.hidden !== !status) state.hidden = !status;
+    text(state, status);
 
     progress(runtime);
   }
@@ -202,6 +221,7 @@ export function createDrivingHUD(
     },
     progress,
     dispose() {
+      clearTimeout(tipTimer);
       if (noticeTimer !== null) clearTimeout(noticeTimer);
     },
   };

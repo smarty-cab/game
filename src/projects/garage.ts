@@ -15,7 +15,7 @@ import type { EnvironmentProfile } from "../rendering/environment";
 export type TrackContext = {
   world: RAPIER.World;
   scene: THREE.Scene;
-  renderer: THREE.WebGLRenderer;
+  renderer: THREE.WebGLRenderer | null;
   camera: THREE.Camera;
   theme: ThemeBridge;
   options: TrackRenderOptions;
@@ -51,7 +51,7 @@ grounds.register("bonneville", {
       c.scene,
       c.shadows,
       c.zone,
-      c.renderer.capabilities.getMaxAnisotropy(),
+      c.renderer?.capabilities.getMaxAnisotropy() ?? 1,
     );
     void track
       .attachWorlds(c.world, c.scene, c.theme, c.renderer, c.camera, c.shadows)

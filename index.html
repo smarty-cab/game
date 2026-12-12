@@ -4,7 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#08111f" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230b2b54%27/%3E%3Cpath d=%27M9 7v18m14-18v18M9 16h14%27 stroke=%27%23ff790d%27 stroke-width=%274%27/%3E%3C/svg%3E" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230b2b54%27/%3E%3Cpath d=%27M9 7v18m14-18v18M9 16h14%27 stroke=%27%23ff790d%27 stroke-width=%274%27/%3E%3C/svg%3E"
+    />
     <title>HinddY Garage — Garage proving grounds</title>
   </head>
   <body>
@@ -12,108 +15,197 @@
       <canvas id="game" tabindex="0" aria-label="3D driving proving ground"></canvas>
 
       <header class="topbar">
-        <div>
-          <p class="eyebrow">HINDDY GARAGE / M0</p>
-          <h1>Garage proving grounds</h1>
-        </div>
-        <div class="status-cluster">
-          <span id="track-code" class="status-pill">P01</span>
-          <span id="fps" class="status-pill">-- fps</span>
+        <button
+          id="focus-view"
+          type="button"
+          aria-expanded="false"
+          aria-controls="garage"
+          aria-keyshortcuts="H"
+          title="Garage (H)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 21V7l9-4 9 4v14M6 21V10h12v11M6 14h12M6 18h12" />
+          </svg>
+          <span>Garage</span>
+        </button>
+        <div class="location">
+          <small><b id="track-code">P01</b> / <span id="vehicle-name">Quadro</span></small>
+          <strong id="track-name">Calibration Yard</strong>
         </div>
       </header>
 
-      <section class="vehicle-picker" aria-label="Select vehicle">
-        <div class="vehicle-options">
-          <button type="button" data-vehicle="quadro" class="is-active" aria-pressed="true">Quadro</button>
-          <button type="button" data-vehicle="buggy" aria-pressed="false">BuggY</button>
-        </div>
-        <strong id="vehicle-name">Quadro</strong>
-        <small id="vehicle-spec">260 kg · 40 km/h target</small>
-        <small id="vehicle-restriction">Switching starts a new session</small>
-        <nav id="zone-starts" aria-label="Start a new drive in Bonneville">
-          <button type="button" data-zone="material">Material</button>
-          <button type="button" data-zone="salt">Salt</button>
-          <button type="button" data-zone="shadcn">shadcn</button>
-        </nav>
-        <small id="world-status" hidden></small>
-        <small id="boost-status">Turbo unavailable</small>
-        <label class="drive-mode-label" for="drive-mode">Driving
-          <select id="drive-mode">
-            <option value="manual">Manual · hold W</option>
-            <option value="cruise">Cruise · tap W</option>
-          </select>
-        </label>
-        <small id="drive-status">Hold W to drive</small>
-        <div id="cruise-settings" hidden>
-          <label for="cruise-speed">Cruise speed <output id="cruise-speed-value">40 km/h</output></label>
-          <input id="cruise-speed" type="range" min="20" max="55" step="5" value="40" />
-          <button id="cruise-toggle" type="button">Start cruise · W</button>
-        </div>
-        <div class="sound-controls">
-          <button type="button" id="sound-toggle" aria-pressed="true">Sound on</button>
-          <label for="sound-volume">Volume</label>
-          <input id="sound-volume" type="range" min="0" max="100" value="35" aria-label="Engine volume" />
-        </div>
-      </section>
-
+      <div class="drive-tools">
+        <button type="button" id="camera-reset" aria-label="Centre camera" title="Centre camera (F)">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="7" />
+            <path d="M12 2v5m0 10v5M2 12h5m10 0h5" />
+            <circle cx="12" cy="12" r="1" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          id="vehicle-reset"
+          aria-label="Reset to checkpoint"
+          title="Reset to checkpoint (R)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4 10a8.3 8.3 0 1 1 2 8" /></svg>
+        </button>
+      </div>
       <aside class="telemetry" aria-label="Vehicle telemetry">
         <div class="speed"><strong id="speed">0</strong><span>km/h</span></div>
-        <dl>
-          <div><dt>Surface</dt><dd id="surface">asphalt</dd></div>
-          <div><dt>World cells</dt><dd id="stream">1 / --</dd></div>
-          <div><dt>Lap</dt><dd id="lap">0</dd></div>
-          <div><dt>Checkpoint</dt><dd id="checkpoint">1 / 4</dd></div>
+        <dl class="progress">
+          <div>
+            <dt>Lap</dt>
+            <dd id="lap">0</dd>
+          </div>
+          <div>
+            <dt>Gate</dt>
+            <dd id="checkpoint">1 / 4</dd>
+          </div>
         </dl>
+        <span id="driving-state" hidden></span>
       </aside>
 
-      <section class="track-picker" aria-label="Select proving ground">
-        <button type="button" data-track="yard" class="track-button is-active">
-          <span>P01</span><strong>Calibration Yard</strong><small>steering · brake · reset</small>
-        </button>
-        <button type="button" data-track="gravel" class="track-button">
-          <span>P02</span><strong>Gravel Loop</strong><small>grip · bumps · control</small>
-        </button>
-        <button type="button" data-track="oval" class="track-button">
-          <span>P03</span><strong>Banked Oval</strong><small>speed · chunks · frame time</small>
-        </button>
-        <button type="button" data-track="bonneville" class="track-button">
-          <span>P04</span><strong>Bonneville Salt Flats</strong><small>dry salt · BuggY only · turbo</small>
-        </button>
-      </section>
+      <section id="garage" hidden aria-label="Garage">
+        <div class="garage-heading">
+          <h1>Garage</h1>
+          <button type="button" id="close-garage" aria-label="Close garage" title="Close (Esc)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6" /></svg>
+          </button>
+        </div>
+        <div class="garage-body">
+          <div class="garage-nav">
+            <button type="button" data-panel="route" aria-pressed="true" aria-controls="route">Drive</button>
+            <button type="button" data-panel="settings" aria-pressed="false" aria-controls="settings">
+              Settings
+            </button>
+          </div>
+          <div id="route">
+            <h2>Proving ground</h2>
+            <section class="track-picker" aria-label="Select proving ground">
+              <button type="button" data-track="yard" class="track-button is-active">
+                <span>P01</span><strong>Calibration Yard</strong>
+              </button>
+              <button type="button" data-track="gravel" class="track-button">
+                <span>P02</span><strong>Gravel Loop</strong>
+              </button>
+              <button type="button" data-track="oval" class="track-button">
+                <span>P03</span><strong>Banked Oval</strong>
+              </button>
+              <button type="button" data-track="bonneville" class="track-button">
+                <span>P04</span><strong>Bonneville Salt Flats</strong>
+              </button>
+            </section>
 
-      <section class="controls" aria-label="Controls">
-        <span><kbd>W</kbd><kbd>↑</kbd> <span id="throttle-help">drive</span></span>
-        <span><kbd>S</kbd><kbd>↓</kbd> <span id="brake-help">brake / reverse</span></span>
-        <span><kbd>A</kbd><kbd>D</kbd> steer</span>
-        <span><kbd>R</kbd> reset</span>
-        <span><kbd>Shift</kbd><span id="turbo-w"> + <kbd>W</kbd></span> turbo</span>
+            <h2>Bonneville starts</h2>
+            <nav id="zone-starts" aria-label="Start a new drive in Bonneville">
+              <button type="button" data-zone="material">Material</button>
+              <button type="button" data-zone="salt">Salt</button>
+              <button type="button" data-zone="shadcn">shadcn</button>
+            </nav>
+            <small id="world-status" hidden></small>
+            <h2>Vehicle <small id="vehicle-spec"></small></h2>
+            <div class="vehicle-options">
+              <button type="button" data-vehicle="quadro" class="is-active" aria-pressed="true">
+                Quadro
+              </button>
+              <button type="button" data-vehicle="buggy" aria-pressed="false">BuggY</button>
+            </div>
+            <small id="vehicle-restriction">Switching starts a new session</small>
+          </div>
+          <div id="settings" hidden>
+            <h2>Driving</h2>
+            <label class="drive-mode-label" for="drive-mode"
+              >Mode
+              <select id="drive-mode">
+                <option value="manual">Manual · hold W</option>
+                <option value="cruise">Cruise · tap W</option>
+              </select>
+            </label>
+            <small id="drive-status">Hold W to drive</small>
+            <div id="cruise-settings" hidden>
+              <label for="cruise-speed">Cruise speed <output id="cruise-speed-value">40 km/h</output></label>
+              <input id="cruise-speed" type="range" min="20" max="55" step="5" value="40" />
+              <button id="cruise-toggle" type="button">Start cruise · W</button>
+            </div>
+            <div class="sound-controls">
+              <button type="button" id="sound-toggle" aria-pressed="true">Sound on</button>
+              <label for="sound-volume">Volume</label>
+              <input id="sound-volume" type="range" min="0" max="100" value="35" aria-label="Engine volume" />
+            </div>
+            <label class="pad-option"><input id="show-pad" type="checkbox" /> On-screen joystick</label>
+            <h2>Controls</h2>
+            <small id="boost-status">Turbo unavailable</small>
+            <section class="controls" aria-label="Controls">
+              <span><kbd>W</kbd><kbd>↑</kbd> <span id="throttle-help">drive</span></span>
+              <span><kbd>S</kbd><kbd>↓</kbd> <span id="brake-help">brake / reverse</span></span>
+              <span><kbd>A</kbd><kbd>D</kbd> steer</span>
+              <span><kbd>R</kbd> reset</span>
+              <span
+                ><kbd>Shift</kbd><span id="turbo-w"> + <kbd>W</kbd></span> turbo</span
+              >
 
-        <span><kbd>RMB</kbd> drag · 360°</span>
-        <span><kbd>Wheel</kbd> zoom</span>
-        <span><kbd>F</kbd> centre drone</span>
+              <span><kbd>RMB</kbd> drag · 360°</span>
+              <span><kbd>Wheel</kbd> zoom</span>
+              <span><kbd>F</kbd> centre drone</span>
+            </section>
+
+            <p class="touch-hint">Drag to orbit · pinch to zoom</p>
+            <h2>Performance</h2>
+            <dl class="stats">
+              <div>
+                <dt>Surface</dt>
+                <dd id="surface">asphalt</dd>
+              </div>
+              <div>
+                <dt>World cells</dt>
+                <dd id="stream">1 / --</dd>
+              </div>
+              <div>
+                <dt>Frame rate</dt>
+                <dd id="fps">-- fps</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
       </section>
 
       <section class="drive-dock" aria-label="On-screen driving controls">
-        <div class="drive-tools">
-          <button type="button" id="vehicle-reset">Reset</button>
-          <button type="button" id="camera-reset">Centre view</button>
-        </div>
-        <div id="drive-pad" class="drive-pad" tabindex="0" role="group" aria-label="Analog driving joystick" aria-describedby="stick-help">
+        <div
+          id="drive-pad"
+          class="drive-pad"
+          tabindex="0"
+          role="group"
+          aria-label="Analog driving joystick"
+          aria-describedby="stick-help"
+        >
           <span class="stick-label stick-north" aria-hidden="true">GAS</span>
           <span class="stick-label stick-west" aria-hidden="true">◀</span>
           <span class="stick-label stick-east" aria-hidden="true">▶</span>
           <span class="stick-label stick-south" aria-hidden="true">BRAKE / R</span>
           <span class="stick-well" aria-hidden="true"></span>
-          <span class="stick-knob" aria-hidden="true"><span class="stick-ball"><span class="stick-meridians"></span></span></span>
+          <span class="stick-knob" aria-hidden="true"
+            ><span class="stick-ball"><span class="stick-meridians"></span></span
+          ></span>
         </div>
         <p id="stick-help" class="stick-help">Tilt to drive · release to coast</p>
-        <p class="touch-hint">Drag scene · 360° / pinch · zoom</p>
       </section>
 
       <section class="nitro-dock" aria-label="Left hand boost control">
-        <button id="nitro-button" type="button" aria-label="Nitro, hold with forward throttle or during cruise" aria-pressed="false"><span>NITRO</span><small>HOLD</small></button>
+        <button
+          id="nitro-button"
+          type="button"
+          aria-label="Nitro, hold with forward throttle or during cruise"
+          aria-pressed="false"
+        >
+          <span>NITRO</span><small>HOLD</small>
+        </button>
       </section>
 
+      <div class="start-tip" id="start-tip">
+        <span class="keys-tip"><kbd>W</kbd> Drive <kbd>A</kbd><kbd>D</kbd> Steer <kbd>RMB</kbd> Orbit</span>
+        <span class="pad-tip">Tilt to drive · drag to orbit</span>
+      </div>
       <div id="notice" class="notice" role="status" aria-live="polite"></div>
 
       <div id="loading" class="loading" role="status">
@@ -121,13 +213,26 @@
         <p>HinddY is opening the garage…</p>
       </div>
     </div>
+    <script>
+      (() => {
+        const panel = document.getElementById("loading");
+        function fail(reason) {
+          if (panel.classList.contains("is-hidden")) return;
+          const link = document.createElement("a");
+          const url = new URL(location.href);
+          url.searchParams.set("renderer", "cpu");
+          link.href = url.href;
+          link.textContent = "Retry with software 3D";
+          link.style.color = "#ff9c45";
+          panel.replaceChildren(reason, link);
+        }
+        const timer = setTimeout(() => fail("Garage is taking longer than expected."), 15000);
+        window.addEventListener("garage-error", (event) => {
+          clearTimeout(timer);
+          fail(event.detail);
+        });
+      })();
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
-
-
-
-
-
-
-

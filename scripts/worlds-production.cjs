@@ -19,6 +19,7 @@ const url = process.env.PRODUCTION_URL || 'http://127.0.0.1:5174';
       if (zone === 'salt') assert.ok(requests.every(r => /\/salt-/.test(r)));
       else assert.ok(requests.some(r => r.includes('/' + zone + '-')));
       assert.equal(await page.evaluate(() => typeof window.__hinddy), 'undefined');
+      await page.click('#focus-view'); await page.click('[data-panel="settings"]');
       await page.locator('#sound-volume').focus(); await page.keyboard.down('KeyW'); await page.waitForTimeout(1100); await page.keyboard.up('KeyW');
       const speed = Number(await page.locator('#speed').innerText()); assert.ok(speed > 10);
       results.push({ zone, speed, packets: [...requests] });

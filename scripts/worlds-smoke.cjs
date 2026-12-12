@@ -99,8 +99,9 @@ const out = process.env.SCREENSHOT_DIR;
       await page.evaluate(() => { window.__hinddy.teleport(920, 0, 8); window.__hinddy.overview(530); });
       await page.waitForTimeout(200); await page.screenshot({ path: out + '/shadcn-landing.jpg', type: 'jpeg', quality: 88 });
     }
-    await page.click('[data-track="yard"]'); await page.waitForTimeout(900); s = await snap();
+    await page.click('#focus-view'); await page.click('[data-track="yard"]'); await page.waitForTimeout(900); s = await snap();
     assert.equal(s.worlds, null); assert.equal(s.theme.name, 'salt');
+    await page.click('#focus-view'); await page.click('[data-panel="settings"]');
     await page.locator('#sound-volume').focus(); await page.keyboard.down('KeyW'); await page.waitForTimeout(1000); await page.keyboard.up('KeyW');
     assert.ok((await snap()).speedKph > 10);
     assert.equal(errors.length, 0, errors.join('\n'));
