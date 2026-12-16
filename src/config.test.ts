@@ -95,7 +95,7 @@ import { BUGGY_SPEC, vehicleForTrack } from "./config";
 test("Bonneville enforces BuggY without restricting the other grounds", () => {
   expect(vehicleForTrack("bonneville", "quadro")).toBe("buggy");
   expect(vehicleForTrack("bonneville", "buggy")).toBe("buggy");
-  for (const track of ["yard", "gravel", "oval"] as const) {
+  for (const track of ["yard", "gravel", "arizona"] as const) {
     expect(vehicleForTrack(track, "quadro")).toBe("quadro");
   }
   expect(TRACKS.bonneville.surface).toBe("salt");

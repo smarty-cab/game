@@ -60,21 +60,21 @@ const gravelLoop: TrackPoint[] = [
   { x: -68, y: 0, z: 18, width: 9 },
 ];
 
-const oval: TrackPoint[] = [
-  { x: -88, y: 0, z: 0, width: 9, bankDeg: 4 },
-  { x: -64, y: 0, z: -42, width: 9, bankDeg: 8 },
-  { x: 0, y: 0, z: -50, width: 10, bankDeg: 2 },
-  { x: 64, y: 0, z: -42, width: 9, bankDeg: 8 },
-  { x: 88, y: 0, z: 0, width: 9, bankDeg: 4 },
-  { x: 64, y: 0, z: 42, width: 9, bankDeg: 8 },
-  { x: 0, y: 0, z: 50, width: 10, bankDeg: 2 },
-  { x: -64, y: 0, z: 42, width: 9, bankDeg: 8 },
+const arizona: TrackPoint[] = [
+  {x:0,y:0,z:0},{x:0,y:0,z:160},{x:0,y:1,z:410},{x:0,y:3,z:670},
+  {x:28,y:6,z:800},{x:130,y:9,z:900},{x:240,y:10,z:940},
+  {x:390,y:12,z:890},{x:445,y:14,z:780},{x:400,y:17,z:680,width:8},
+  {x:292,y:21,z:610,width:7},{x:280,y:22,z:553,width:7},
+  {x:405,y:19,z:470,width:7},{x:410,y:17,z:410,width:7},
+  {x:275,y:14,z:325,width:7},{x:260,y:11,z:265,width:7},
+  {x:372,y:7,z:175,width:8},{x:396,y:4,z:74},{x:305,y:2,z:-83},
+  {x:170,y:0,z:-135},{x:49,y:0,z:-100}
 ];
 
 export const TRACKS: Record<TrackId, TrackSpec> = {
   bonneville: {
     id: "bonneville",
-    code: "P04",
+    code: "P03",
     name: "Bonneville Salt Flats",
     surface: "salt",
     surfaceGrip: 0.86,
@@ -121,18 +121,10 @@ export const TRACKS: Record<TrackId, TrackSpec> = {
     barrierHeight: 0.7,
     points: gravelLoop,
   },
-  oval: {
-    id: "oval",
-    code: "P03",
-    name: "Banked Oval",
-    surface: "asphalt",
-    surfaceGrip: 0.98,
-    color: 0x2e3540,
-    shoulderColor: 0x516044,
-    sampleCount: 104,
-    defaultWidth: 9,
-    barrierHeight: 0.9,
-    points: oval,
+  arizona: {
+    id: "arizona", code: "P04", name: "Arizona Road Trip",
+    surface: "asphalt", surfaceGrip: 1, color: 0x535364, shoulderColor: 0xc28250,
+    sampleCount: 576, defaultWidth: 10, barrierHeight: .49, points: arizona,
   },
 };
 

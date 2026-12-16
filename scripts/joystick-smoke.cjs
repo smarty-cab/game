@@ -72,7 +72,7 @@ const output = process.env.SCREENSHOT_DIR;
     }
     if (output) await page.screenshot({ path: output + '/analog-portrait.jpg', type: 'jpeg', quality: 85 });
     const results = [];
-    for (const track of ['yard', 'gravel', 'oval', 'bonneville']) for (const vehicle of track === 'bonneville' ? ['buggy'] : ['quadro', 'buggy']) {
+    for (const track of ['yard', 'gravel', 'arizona', 'bonneville']) for (const vehicle of track === 'bonneville' ? ['buggy'] : ['quadro', 'buggy']) {
       await page.goto(base + '/?track=' + track + '&vehicle=' + vehicle);
       await page.waitForFunction(() => window.__hinddy?.snapshot()); await settle(700);
       await stick(0, -1, true); await settle(1200); s = await snapshot(); assert.ok(s.speedKph > 10);
@@ -82,7 +82,7 @@ const output = process.env.SCREENSHOT_DIR;
       assert.equal((await snapshot()).driveInput.throttle, 1); await page.keyboard.up('KeyW');
       results.push({ track, vehicle, speed: Math.round(s.speedKph), steering: s.steeringControlAngle });
     }
-    if (production) for (const track of ['yard', 'gravel', 'oval', 'bonneville']) {
+    if (production) for (const track of ['yard', 'gravel', 'arizona', 'bonneville']) {
       await page.goto(production + '/?track=' + track); await page.waitForSelector('#loading.is-hidden'); await settle(700);
       await stick(0, -1, true); await settle(1300);
       assert.ok(Number(await page.locator('#speed').innerText()) > 10); await up(1);

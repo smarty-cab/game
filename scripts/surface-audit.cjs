@@ -43,7 +43,7 @@ const { chromium } = require(
             mm: Math.round(depth * 1000),
           });
       }
-      for (const id of ["yard", "gravel", "oval", "material", "shadcn"]) {
+      for (const id of ["yard", "gravel", "arizona", "material", "shadcn"]) {
         const world = new R.World({ x: 0, y: -9.81, z: 0 }),
           scene = new T.Scene();
         const sites = [];

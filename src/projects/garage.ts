@@ -32,12 +32,36 @@ export type GroundDefinition = {
   create(context: TrackContext): TrackInstance;
 };
 export const grounds = new Registry<GroundDefinition>();
-for (const id of ["yard", "gravel", "oval"] as const)
+for (const id of ["yard", "gravel", "arizona"] as const)
   grounds.register(id, {
-    environment: nightYard,
+    environment:
+      id === "arizona"
+        ? {
+            ...nightYard,
+            background: 0xffd7ad,
+            skyColor: 0xd6eaff,
+            groundColor: 0xe6a274,
+            cityHorizon: false,
+            sunColor: 0xffdeac,
+            fogDensity: 0.002,
+            lowFogDensity: 0.0025,
+            sunOffset: [-34, 32, -18],
+            far: 1300,
+            near: 0.12,
+            cameraRadius: 48,
+          }
+        : nightYard,
     rules: updateProgress,
     hint: "",
-    create: (c) => new TrackRuntime(TRACKS[id], c.world, c.scene, c.options),
+    create: (c) =>
+      new TrackRuntime(
+        TRACKS[id],
+        c.world,
+        c.scene,
+        id === "arizona"
+          ? { ...c.options, chunkSamples: 48, initialChunks: 5 }
+          : c.options,
+      ),
   });
 grounds.register("bonneville", {
   environment: saltMorning,

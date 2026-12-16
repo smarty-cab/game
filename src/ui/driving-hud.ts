@@ -1,3 +1,4 @@
+import { sectionName } from "../arizona";
 import { DriveControls } from "../drive-controls";
 import { TRACKS, VEHICLES, type TrackId, type VehicleId } from "../config";
 import type { DrivingSession } from "../experiences/driving-session";
@@ -154,6 +155,10 @@ export function createDrivingHUD(
     const speed = Math.round(runtime.vehicle.speedKph());
     if (!startTip.hidden && speed > 1) startTip.hidden = true;
     text(speedElement, String(speed));
+    if (runtime.track.spec.id === "arizona") {
+      const { x, z } = runtime.vehicle.visual.position;
+      text(trackName, sectionName(x, z));
+    }
     const status =
       runtime.vehicle.boost > 0.05
         ? "Nitro"

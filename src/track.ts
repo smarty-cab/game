@@ -1,3 +1,4 @@
+import { buildArizona } from "./arizona";
 import { roadGroups, rimGroups } from "./physics/edge-guard";
 import * as THREE from "three";
 import { roadTexture } from "./rendering/night-surfaces";
@@ -47,6 +48,7 @@ function disposeObject(root: THREE.Object3D): void {
   const materials = new Set<THREE.Material>();
   root.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
+    if (object instanceof THREE.InstancedMesh) object.dispose();
     geometries.add(object.geometry);
     for (const material of Array.isArray(object.material) ? object.material : [object.material]) materials.add(material);
   });
@@ -99,6 +101,10 @@ export class TrackRuntime {
       return { sampleIndex, position: sample.position.clone(), forward: sample.tangent.clone(), width: sample.width };
     });
 
+    if (spec.id === "arizona") {
+      this.barrierMaterial.color.setHex(0xbc8662);
+      buildArizona(this.group,this.samples,renderOptions.showProps);
+    }
     this.buildPhysicsShell();
     this.buildCheckpoints();
     this.group.add(this.visualLayer);
@@ -206,11 +212,18 @@ export class TrackRuntime {
     const propIndexes: number[] = [];
 
     indexes.forEach((index) => {
-      if (index % 5 === 0) markerIndexes.push(index);
-      if (this.renderOptions.showProps && index % 12 === 0) propIndexes.push(index);
+      if (index % (this.spec.id === "arizona" ? 2 : 5) === 0) markerIndexes.push(index);
+      if (this.spec.id !== "arizona" && this.renderOptions.showProps && index % 12 === 0) propIndexes.push(index);
     });
 
     chunk.add(shoulders, road, barriers);
+    if (this.spec.id === "arizona") {
+      for(const side of [-1,1]){
+        const slope=new THREE.Mesh(trackRibbon(this.samples,indexes,[[side*1.65,-.17],[side*9,-30]]),this.shoulderMaterial);
+        slope.material.side=THREE.DoubleSide;
+        chunk.add(slope);
+      }
+    }
     this.buildChunkMarkers(chunk, markerIndexes);
     this.buildChunkProps(chunk, propIndexes);
     this.visualLayer.add(chunk);

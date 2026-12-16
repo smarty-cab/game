@@ -4,6 +4,7 @@ import { BONNEVILLE_SUN_DIRECTION } from "../bonneville-light";
 import type { DrivingSession } from "../experiences/driving-session";
 
 // Reuse texture pixels across frames. The label atlas is populated progressively.
+const hazeColor = new THREE.Color(0xffcd9e);
 const textures = new WeakMap<
   THREE.Texture,
   { version: number; pixels: Pixels }
@@ -26,6 +27,7 @@ function landscape(
   camera: THREE.PerspectiveCamera,
   f: number,
   salt?: Pixels,
+  desert = false,
 ) {
   const m = camera.matrixWorld.elements,
     pos = camera.position;
@@ -42,7 +44,16 @@ function landscape(
     const distance = (salt ? -pos.y : -pos.y - 1) / dy;
     const floor = dy < 0 && distance > 0;
     r.depth.fill(floor ? 1 / distance : 0, row, row + w);
-    if (!salt) {
+    if (desert) {
+      const t = Math.min(1, Math.abs(dy) * 2);
+      r.pixels.fill(
+        floor
+          ? rgb(215 - 14 * t, 154 - 26 * t, 99 - 22 * t)
+          : rgb(255 - 180 * t, 218 - 70 * t, 179 + 30 * t),
+        row,
+        row + w,
+      );
+    } else if (!salt) {
       const glow = Math.exp(-Math.abs(dy) * (floor ? 8 : 5));
       r.pixels.fill(
         rgb(12 + 60 * glow, 22 + 70 * glow, 42 + 92 * glow),
@@ -136,6 +147,7 @@ export function softwareView(canvas: HTMLCanvasElement) {
       camera,
       f,
       ground?.material.map ? read(ground.material.map) : undefined,
+      session.track.spec.id === "arizona",
     );
     light.copy(BONNEVILLE_SUN_DIRECTION);
     if (!ground) light.set(-24, 38, -18).normalize();
@@ -262,6 +274,14 @@ export function softwareView(canvas: HTMLCanvasElement) {
             else if (state > 0) base.multiplyScalar(1.3);
           }
         }
+        if (session.track.spec.id === "arizona" && !cast) {
+          const haze = THREE.MathUtils.smoothstep(
+            camera.position.distanceTo(bounds.center) - bounds.radius,
+            65,
+            650,
+          );
+          base.lerp(hazeColor, haze * 0.85);
+        }
         base.convertLinearToSRGB();
         r.color = rgb(base.r * 255, base.g * 255, base.b * 255);
         const lit =
@@ -336,6 +356,7 @@ export function softwareView(canvas: HTMLCanvasElement) {
           mesh.name === "dry-salt-horizon" ||
           mesh.name === "bonneville-sky" ||
           mesh.name === "twilight-sky" ||
+          mesh.name === "desert-floor" ||
           mesh.name === "city-floor"
         )
           return;

@@ -6,8 +6,8 @@ kind.
 
 ## Included
 
-- Four procedural proving grounds: Calibration Yard, Gravel Loop, Banked Oval
-  and dry Bonneville Salt Flats (BuggY only).
+- Four procedural proving grounds: Calibration Yard, Gravel Loop,
+  Bonneville Salt Flats (BuggY only) and Arizona Road Trip.
 - Three.js/WebGL rendering and a recognisable procedural Quadro model: an open
   navy tube frame, orange bench, front box lamp and spoked wheels.
 - Rapier 3D/WASM rigid-body and ray-cast wheel physics.
@@ -137,9 +137,9 @@ Vite still reports the existing large Three.js chunk; hashed engine assets and
 the separate Rapier WASM should receive compression and immutable caching at
 deployment. No extra rendering or physics libraries were added.
 
-## P04 — dry Bonneville Salt Flats
+## P03 — dry Bonneville Salt Flats
 
-Select P04 or open `?track=bonneville`. Quadro is disabled here and BuggY is
+Select P03 or open `?track=bonneville`. Quadro is disabled here and BuggY is
 selected even if the URL requests Quadro; the other three grounds keep both cars.
 
 The open salt field uses one flat static collider, a generated tileable 512px
@@ -189,7 +189,7 @@ lights or downloaded assets. Other proving grounds retain their lighting.
 
 ## Optional Bonneville cruise
 
-Manual remains the default. On P04, select **Driving → Cruise** and choose
+Manual remains the default. On P03, select **Driving → Cruise** and choose
 20–55 km/h (default 40). Selecting the mode does not start the car: tap W/ArrowUp
 or click **Start cruise**. The car holds that speed without holding the throttle.
 A/D still steer. Hold Shift for temporary turbo; releasing Shift smoothly lowers
@@ -390,3 +390,9 @@ These are desktop Chromium emulation results, not a physical Android certificati
 ## Modular runtime (September 2026)
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for extension points, ownership, configuration and regression commands. The four grounds, both vehicles and the three world packets are preserved. No second project or new gameplay mode is included.
+
+## P04 — Arizona Road Trip
+
+Use `?track=arizona` or choose Arizona in Garage. Both vehicles can drive
+the loop from Desert Highway through Red Rock Valley and Canyon Pass.
+The river, bridge and roadside station are scenery beyond the barriers.
