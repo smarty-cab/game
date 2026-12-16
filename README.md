@@ -351,15 +351,13 @@ controls remain physical surfaces and cannot be activated. Portals are drive-thr
 archways/exit markers, not teleporters or network routes.
 
 Rounded convex colliders derive from the same unit profile as rendering; ramps
-have matching convex geometry. Press animations move the visual and collider
-together, with a bounded travel above supporting panels. Overview camera near-plane
-distance scales with zoom to prevent coplanar-surface flicker at large distances.
+have matching convex geometry. Panels, buttons and ramps stay fixed on impact.
+Pressing a control changes its visual state without moving the driving surface.
+Overview camera near-plane distance scales with zoom to prevent coplanar-surface flicker at large distances.
 
-Bonneville adds a single massless rounded guard spanning the tyre footprint.
-It only contacts UI hulls. The normal impulse drives a short compression of the
-whole component, capped at 95 mm and limited by its supporting surface.
-The same transforms move the meshes and their colliders. Ramps and the salt floor
-remain under the raycast suspension.
+Each vehicle has four rounded tyre stops, a low skid for ramp edges and a
+rollover guard. The front stops follow steering. Shape sweeps limit visible
+suspension travel against the surface between physics steps.
 
 ### Verification
 
@@ -367,7 +365,11 @@ remain under the raycast suspension.
 cap, shared geometry and the existing driving regressions. Optional browser scripts
 use an existing Playwright installation via `PLAYWRIGHT_MODULE_PATH`:
 
-- `scripts/edge-smoke.cjs` checks both ramps and slow and fast rim collisions
+- `scripts/surface-audit.cjs` samples road ribbons, UI panels and ramp faces,
+  then tests drops, inverted landings and turning tyres against barriers.
+  Start Vite and run `CHROMIUM_PATH=/usr/bin/chromium node scripts/surface-audit.cjs`.
+  The development-only scanner reports coordinates and fails above 8 mm.
+- `scripts/edge-smoke.cjs` checks both inclines, side impacts and slow and fast rim collisions
   in development. Set `CHROMIUM_PATH` to test software rendering in Chromium.
 - `scripts/worlds-smoke.cjs`: theme changes in the next frame, shader/material colour
   equality, a real boundary crossing without replacing the car, ramp driving,
@@ -378,7 +380,7 @@ use an existing Playwright installation via `PLAYWRIGHT_MODULE_PATH`:
   no production debug API and keyboard launch with a focused volume slider.
 
 Observed across three return cycles: each side returns to 24 geometries and five
-textures; the tyre guard adds one collider to the previous counts of 44 for Material and 31 for shadcn.
+textures; the tyre and rollover guards add six colliders to the previous counts of 44 for Material and 31 for shadcn.
 JS heap is measured separately from WASM/GPU memory; small warm-cache/JIT growth
 is allowed rather than treating a heap sample as an exact memory-leak proof.
 The 3G-like test uses 400 ms latency, 50 kB/s download and 4x CPU slowdown.

@@ -38,8 +38,9 @@ export const roadProfile: Array<[number, number]> = [[-0.001, 0], [0.001, 0]];
 export const shoulderProfile: Array<[number, number]> = [[-1.7, -0.17], [1.7, -0.17]];
 export function barrierProfile(side: number, height: number): Array<[number, number]> {
   const outer = side * 1.36, inner = side * 1.14;
+  const base = shoulderProfile[0][1];
   // Continuous top and both walls; winding faces the playable road on either side.
   return side < 0
-    ? [[outer, 0], [outer, height], [inner, height], [inner, 0]]
-    : [[inner, 0], [inner, height], [outer, height], [outer, 0]];
+    ? [[outer, base], [outer, height], [inner, height], [inner, base]]
+    : [[inner, base], [inner, height], [outer, height], [outer, base]];
 }

@@ -41,7 +41,26 @@ const base = process.env.GAME_URL || "http://127.0.0.1:5173";
       );
       console.log(zone, "ramp", height);
       assert(height > (zone === "material" ? 1.2 : 0.52));
-      let previousCompression = 0;
+      // Approach the vertical side of the wedge from the right.
+      const side = await page.evaluate(
+        async ({ zone, edge }) => {
+          const game = window.__hinddy;
+          const wall = zone === "material" ? -801 : 736;
+          game.teleport(wall + 7, edge + 2, 0.4, -Math.PI / 2);
+          game.setInput({ throttle: 1, brake: 0, steer: 0 });
+          let min = Infinity;
+          const start = performance.now();
+          while (performance.now() - start < 2500) {
+            await new Promise(requestAnimationFrame);
+            min = Math.min(min, game.snapshot().position.x - wall);
+          }
+          game.setInput({ throttle: 0, brake: 0, steer: 0 });
+          return min;
+        },
+        { zone, edge },
+      );
+      console.log(zone, "side", side);
+      assert(side > 1.16 && side < 1.26);
       for (const distance of [3, 20]) {
         const result = await page.evaluate(
           async ({ x, edge, id, distance }) => {
@@ -62,7 +81,7 @@ const base = process.env.GAME_URL || "http://127.0.0.1:5173";
               const state = s.worlds.worlds
                 .flatMap((w) => w.states ?? [])
                 .find((e) => e.id === id);
-              compression = Math.max(compression, state?.depression ?? 0);
+              compression = Math.max(compression, Math.abs(state.depression));
             }
             game.setInput({ throttle: 0, brake: 0, steer: 0 });
             return { clearance, compression, speed };
@@ -71,11 +90,7 @@ const base = process.env.GAME_URL || "http://127.0.0.1:5173";
         );
         console.log(zone, distance, result);
         assert(result.clearance > 1.16 && result.clearance < 1.26);
-        assert(
-          result.compression > previousCompression &&
-            result.compression <= 0.095,
-        );
-        previousCompression = result.compression;
+        assert(result.compression < 1e-5);
       }
     }
     assert.deepEqual(errors, []);

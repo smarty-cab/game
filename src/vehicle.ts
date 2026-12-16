@@ -25,7 +25,7 @@ export class GarageVehicle {
     surface: SurfaceProvider = uniformSurface(track.surfaceGrip),
     low = false,
   ) {
-    this.physics = new VehiclePhysics(world, surface, spawn, spec, track.id === "bonneville");
+    this.physics = new VehiclePhysics(world, surface, spawn, spec);
     try {
       this.presentation = new VehicleVisual(spec, this.physics, scene);
       this.tires = new TireEffects(scene, track.id === "bonneville", track.id === "gravel", low);

@@ -88,6 +88,7 @@ export class VehicleVisual {
         connection.z,
       );
       this.wheels[i].rotation.y = i < 2 ? steer : 0;
+      this.physics.guards.support(this.root, this.wheels[i], i);
       this.model.wheels[i].rotation.x = THREE.MathUtils.lerp(
         this.previousSpin[i],
         controller.wheelRotation(i) ?? 0,

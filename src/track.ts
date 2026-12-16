@@ -1,3 +1,4 @@
+import { roadGroups, rimGroups } from "./physics/edge-guard";
 import * as THREE from "three";
 import { roadTexture } from "./rendering/night-surfaces";
 import RAPIER from "@dimforge/rapier3d";
@@ -137,17 +138,17 @@ export class TrackRuntime {
 
   private buildPhysicsShell(): void {
     const indexes = this.samples.map((_, index) => index);
-    for (const [profile, friction] of [
-      [roadProfile, this.spec.surfaceGrip],
-      [shoulderProfile, Math.max(0.45, this.spec.surfaceGrip * 0.72)],
-      [barrierProfile(-1, this.spec.barrierHeight), 0.55],
-      [barrierProfile(1, this.spec.barrierHeight), 0.55],
+    for (const [profile, friction, groups] of [
+      [roadProfile, this.spec.surfaceGrip, roadGroups],
+      [shoulderProfile, Math.max(0.45, this.spec.surfaceGrip * 0.72), roadGroups],
+      [barrierProfile(-1, this.spec.barrierHeight), 0.55, rimGroups],
+      [barrierProfile(1, this.spec.barrierHeight), 0.55, rimGroups],
     ] as const) {
       const geometry = trackRibbon(this.samples, indexes, profile);
       this.world.createCollider(RAPIER.ColliderDesc.trimesh(
         new Float32Array(geometry.getAttribute("position").array),
         new Uint32Array(geometry.index!.array),
-      ).setFriction(friction).setRestitution(0.01));
+      ).setCollisionGroups(groups).setFriction(friction).setRestitution(0.01));
       geometry.dispose();
     }
   }

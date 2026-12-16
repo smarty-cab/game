@@ -1,4 +1,4 @@
-import { compression, consumeImpact, rimGroups, roadGroups } from "../physics/edge-guard";
+import { rimGroups } from "../physics/edge-guard";
 import * as THREE from "three";
 import RAPIER from "@dimforge/rapier3d";
 import { ThemeBridge, type MaterialRole } from "./theme";
@@ -43,7 +43,7 @@ function approachMarks(): THREE.BufferGeometry {
 }
 type Piece = { owner: number; x: number; y: number; z: number; w: number; h: number; d: number };
 type Batch = { mesh: THREE.InstancedMesh; pieces: Piece[]; states: THREE.InstancedBufferAttribute; reveals: THREE.InstancedBufferAttribute; rounded: boolean };
-type Component = { spec: UIElement; colliders: { collider: RAPIER.Collider; y: number; size?: [number, number, number] }[]; selected: boolean; state: UIState; depression: number; impact: number; maxDepression: number; occupied: boolean; pulse: number };
+type Component = { spec: UIElement; colliders: { collider: RAPIER.Collider; size?: [number, number, number] }[]; selected: boolean; state: UIState; occupied: boolean; pulse: number };
 const faceLift = .035;
 const states: Record<UIState, number> = { idle: 0, hover: 1, pressed: 2, selected: 3, disabled: 4 };
 
@@ -160,23 +160,20 @@ export class UIWorld {
       while (size > 8 && ctx.measureText(label).width > 244) ctx.font = `700 ${--size}px system-ui`;
       ctx.fillText(label, (owner % 2) * 256 + 128, Math.floor(owner / 2) * 32 + 16);
     }
-    const support = this.bundle.elements.reduce((h, below) => below !== spec && below.h < spec.h && below.w >= spec.w && below.d >= spec.d
-      && Math.abs(spec.x - below.x) < below.w / 2 && Math.abs(spec.z - below.z) < below.d / 2 ? Math.max(h, below.h) : h, 0);
-    const component: Component = { spec, colliders: [], selected: spec.state === "selected", state: spec.state ?? "idle", depression: 0,
-      impact: 0, maxDepression: Math.min(.16, spec.h * .18, (spec.h - support) * .45), occupied: false, pulse: 0 };
+    const component: Component = { spec, colliders: [], selected: spec.state === "selected", state: spec.state ?? "idle", occupied: false, pulse: 0 };
     this.components.push(component);
     const piece = (role: MaterialRole | "ramp" | "paint", x: number, y: number, z: number, w: number, h: number, d: number, collider = false) => {
       const batch = this.batches[({ surface: 0, accent: 1, border: 2, text: 3, ramp: 4, paint: 5 })[role]];
       const p = { owner, x, y, z, w, h, d };
       const i = batch.pieces.push(p) - 1; batch.mesh.count = batch.pieces.length;
-      this.writePiece(batch, i, p, 0);
+      this.writePiece(batch, i, p);
       if (collider) {
         // The inset face is raised to keep the two meshes from z-fighting.
         // Match the tyre support plane to it without adding a second hull.
         const top = y + (role === "border" ? faceLift : 0);
         const desc = RAPIER.ColliderDesc.convexHull(this.scaledHull(w, h, d))!
           .setCollisionGroups(rimGroups).setTranslation(x, top, z).setFriction(.95);
-        const c = this.world.createCollider(desc); c.setEnabled(false); component.colliders.push({ collider: c, y: top, size: [w, h, d] });
+        const c = this.world.createCollider(desc); c.setEnabled(false); component.colliders.push({ collider: c, size: [w, h, d] });
       }
     };
     piece("border", spec.x, spec.h / 2, spec.z, spec.w, spec.h, spec.d, true);
@@ -187,8 +184,8 @@ export class UIWorld {
       piece("paint", spec.x, 0, z, w, spec.h + .04, d);
       const vertices = new Float32Array([-w/2,0,-d/2, w/2,0,-d/2, -w/2,spec.h+.04,-d/2, w/2,spec.h+.04,-d/2, -w/2,0,d/2, w/2,0,d/2]);
       const desc = RAPIER.ColliderDesc.convexHull(vertices)!;
-      desc.setCollisionGroups(roadGroups).setTranslation(spec.x, 0, z).setFriction(.95);
-      const c = this.world.createCollider(desc); c.setEnabled(false); component.colliders.push({ collider: c, y: 0 });
+      desc.setCollisionGroups(rimGroups).setTranslation(spec.x, 0, z).setFriction(.95);
+      const c = this.world.createCollider(desc); c.setEnabled(false); component.colliders.push({ collider: c });
     }
     if (spec.kind === "Portal") {
       for (const side of [-1, 1]) piece("accent", spec.x + side * (spec.w / 2 - 1), 4, spec.z, 1.5, 8, 2, true);
@@ -199,15 +196,15 @@ export class UIWorld {
     }
     this.labels.count = Math.min(32, this.components.length); this.writeLabel(owner);
   }
-  private writePiece(batch: Batch, index: number, p: Piece, depression: number): void {
-    this.matrix.compose(this.point.set(p.x, p.y - depression, p.z), this.identity, this.scale.set(p.w, p.h, p.d));
+  private writePiece(batch: Batch, index: number, p: Piece): void {
+    this.matrix.compose(this.point.set(p.x, p.y, p.z), this.identity, this.scale.set(p.w, p.h, p.d));
     batch.mesh.setMatrixAt(index, this.matrix); batch.mesh.instanceMatrix.needsUpdate = true;
   }
   private writeLabel(index: number): void {
     if (index >= 32) return;
     const c = this.components[index], e = c.spec;
     const z = e.kind === "Button" || e.kind === "Portal" || e.d <= 30 ? e.z : e.z - e.d / 2 + Math.min(12, e.d * .3);
-    this.matrix.compose(this.point.set(e.x, e.h + .09 - c.depression, z), this.labelRotation,
+    this.matrix.compose(this.point.set(e.x, e.h + .09, z), this.labelRotation,
       this.scale.set(e.w * .88, Math.min(e.d * .65, e.w * .88 / 8), 1));
     this.labels.setMatrixAt(index, this.matrix); this.labels.instanceMatrix.needsUpdate = true;
   }
@@ -230,18 +227,6 @@ export class UIWorld {
       c.occupied = occupied;
       const pressed = interactive && (occupied || c.pulse > 0 || (this.pointer === i && this.pointerDown));
       c.state = e.state === "disabled" ? "disabled" : pressed ? "pressed" : this.pointer === i || near ? "hover" : c.selected ? "selected" : "idle";
-      // Share the existing travel limit, so stacked controls stay above their base.
-      c.impact *= Math.exp(-9 * dt);
-      if (near) for (const entry of c.colliders)
-        c.impact = Math.max(c.impact, compression(consumeImpact(entry.collider)));
-      const depression = Math.max(Math.min(c.impact, c.maxDepression),
-        THREE.MathUtils.damp(c.depression, c.state === "pressed" ? c.maxDepression : 0, 16, dt));
-      if (Math.abs(depression - c.depression) > .0001) {
-        c.depression = depression;
-        for (const batch of this.batches) batch.pieces.forEach((p, index) => { if (p.owner === i) this.writePiece(batch, index, p, depression); });
-        for (const entry of c.colliders) { const p = entry.collider.translation(); entry.collider.setTranslation({ x: p.x, y: entry.y - depression, z: p.z }); }
-        this.writeLabel(i);
-      }
     }
     for (const batch of this.batches) {
       for (let i = 0; i < batch.pieces.length; i++) { batch.states.setX(i, states[this.components[batch.pieces[i].owner].state]); batch.reveals.setX(i, this.reveal); }
@@ -261,7 +246,7 @@ export class UIWorld {
     if (click && index !== null) { const c = this.components[index]; if (c.spec.state !== "disabled") { c.selected = !c.selected; c.pulse = .22; } }
   }
   snapshot() { return { id: this.bundle.id, built: this.built, enabled: this.enabled, colliders: this.components.reduce((sum, c) => sum + c.colliders.length, 0),
-    states: this.components.map(c => ({ id: c.spec.id, state: c.state, depression: c.depression })) }; }
+    states: this.components.map(c => ({ id: c.spec.id, state: c.state, depression: c.spec.h / 2 + faceLift - c.colliders[0].collider.translation().y })) }; }
   dispose(): void {
     if (this.disposed) return; this.disposed = true; this.stopTheme(); this.group.removeFromParent();
     for (const c of this.components) for (const entry of c.colliders) this.world.removeCollider(entry.collider, true);

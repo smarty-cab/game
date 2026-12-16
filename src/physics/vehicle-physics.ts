@@ -1,4 +1,4 @@
-import { EdgeGuard } from "./edge-guard";
+import { WheelGuards } from "./edge-guard";
 import type { DriveInput } from "../input/drive-input";
 import type { SurfaceProvider } from "./surface";
 import * as THREE from "three";
@@ -13,8 +13,8 @@ import type { TrackSample } from "../track";
 
 export class VehiclePhysics {
   readonly body: RAPIER.RigidBody;
+  readonly guards: WheelGuards;
   readonly controller: RAPIER.DynamicRayCastVehicleController;
-  private readonly guard?: EdgeGuard;
   private steering = 0;
   boost = 0;
   private throttle = 0;
@@ -29,7 +29,6 @@ export class VehiclePhysics {
     private readonly surface: SurfaceProvider,
     spawn: TrackSample,
     readonly spec: VehicleSpec = QUADRO_SPEC,
-    protectWheels = false,
   ) {
     const spawnPosition = spawn.position
       .clone()
@@ -60,7 +59,7 @@ export class VehiclePhysics {
       .setRestitution(0.02);
     world.createCollider(collider, this.body);
 
-    if (protectWheels) this.guard = new EdgeGuard(world, this.body, spec);
+    this.guards = new WheelGuards(world, this.body, spec);
     this.controller = world.createVehicleController(this.body);
     this.controller.indexUpAxis = 1;
     this.controller.setIndexForwardAxis = 2;
@@ -117,7 +116,6 @@ export class VehiclePhysics {
   }
 
   update(input: DriveInput, dt: number): void {
-    this.guard?.collect();
     this.throttle = input.throttle;
     const wantsTurbo =
       !!this.spec.turbo &&
@@ -193,6 +191,7 @@ export class VehiclePhysics {
     // Audio/exhaust follow actual load rather than treating cruise as full throttle.
     this.throttle = THREE.MathUtils.clamp(engine / this.spec.engineForce, 0, 1);
 
+    this.guards.steer(this.steering);
     this.controller.setWheelSteering(0, this.steering);
     this.controller.setWheelSteering(1, this.steering);
     this.controller.setWheelEngineForce(2, engine);
@@ -250,6 +249,7 @@ export class VehiclePhysics {
     this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
     this.steering = 0;
+    this.guards.steer(0);
     this.boost = 0;
     this.throttle = 0;
     this.cruiseTargetKph = null;
