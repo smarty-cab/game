@@ -1,10 +1,11 @@
 import * as THREE from "three";
+import { sunsetDirection } from "../arizona-light";
 import { Raster, Vertex, rgb, type Pixels } from "./raster";
 import { BONNEVILLE_SUN_DIRECTION } from "../bonneville-light";
 import type { DrivingSession } from "../experiences/driving-session";
 
 // Reuse texture pixels across frames. The label atlas is populated progressively.
-const hazeColor = new THREE.Color(0xffcd9e);
+const hazeColor = new THREE.Color(0xffb18b);
 const textures = new WeakMap<
   THREE.Texture,
   { version: number; pixels: Pixels }
@@ -33,7 +34,7 @@ function landscape(
     pos = camera.position;
   const w = r.width,
     h = r.height;
-  const sun = BONNEVILLE_SUN_DIRECTION;
+  const sun = desert ? sunsetDirection : BONNEVILLE_SUN_DIRECTION;
   const sx = sun.x * m[0] + sun.z * m[2],
     sy = sun.x * m[4] + sun.y * m[5] + sun.z * m[6],
     sz = -sun.x * m[8] - sun.y * m[9] - sun.z * m[10];
@@ -46,13 +47,32 @@ function landscape(
     r.depth.fill(floor ? 1 / distance : 0, row, row + w);
     if (desert) {
       const t = Math.min(1, Math.abs(dy) * 2);
-      r.pixels.fill(
-        floor
-          ? rgb(215 - 14 * t, 154 - 26 * t, 99 - 22 * t)
-          : rgb(255 - 180 * t, 218 - 70 * t, 179 + 30 * t),
-        row,
-        row + w,
-      );
+      if (floor)
+        r.pixels.fill(
+          rgb(208 - 29 * t, 133 - 32 * t, 85 - 22 * t),
+          row,
+          row + w,
+        );
+      else
+        for (let x = 0; x < w; x++) {
+          const u = (x + 0.5 - w / 2) / f;
+          const d = Math.max(
+            0,
+            (sx * u + sy * v + sz) / Math.sqrt(1 + u * u + v * v),
+          );
+          const l = d * d * d * d,
+            glow = l * l * l * l,
+            h = glow * glow * glow * glow,
+            hot = h * h * h * h;
+          r.pixels[row + x] =
+            d > 0.99962
+              ? rgb(255, 249, 212)
+              : rgb(
+                  255 - 192 * t + 125 * glow,
+                  171 - 95 * t + 49 * glow + 70 * hot,
+                  123 + 12 * t + 28 * glow + 21 * hot,
+                );
+        }
     } else if (!salt) {
       const glow = Math.exp(-Math.abs(dy) * (floor ? 8 : 5));
       r.pixels.fill(
@@ -150,7 +170,8 @@ export function softwareView(canvas: HTMLCanvasElement) {
       session.track.spec.id === "arizona",
     );
     light.copy(BONNEVILLE_SUN_DIRECTION);
-    if (!ground) light.set(-24, 38, -18).normalize();
+    if (session.track.spec.id === "arizona") light.copy(sunsetDirection);
+    else if (!ground) light.set(-24, 38, -18).normalize();
     const car = session.vehicle.visual;
     // Project the shadow onto the current support plane, including banked turns.
     const controller = session.vehicle.controller;
@@ -320,6 +341,8 @@ export function softwareView(canvas: HTMLCanvasElement) {
               0.58 * sun +
               mat.metalness * 0.35 * normal.y;
           }
+          if (color && mat.vertexColors && session.track.spec.id === "arizona")
+            v.light *= Math.sqrt(color.getY(i));
           if (r.texture && uv) {
             v.u = uv.getX(i);
             v.v = 1 - uv.getY(i);

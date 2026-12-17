@@ -1,4 +1,5 @@
 import { arizonaRoutes, opening, routeSigns, type Spur } from "./arizona-routes";
+import { bakeRoadLight } from "./arizona-light";
 import { buildArizona } from "./arizona";
 import { roadGroups, rimGroups } from "./physics/edge-guard";
 import * as THREE from "three";
@@ -83,6 +84,7 @@ export class TrackRuntime {
 
   private readonly visualLayer = new THREE.Group();
   private readonly builtChunks = new Set<number>();
+  private bakeLight?: (g: THREE.BufferGeometry) => void;
   private readonly chunkCount: number;
   private nextStreamAt = 0;
 
@@ -118,9 +120,14 @@ export class TrackRuntime {
     if (spec.id === "arizona") {
       this.barrierMaterial.color.setHex(0xbc8662);
       this.routes = arizonaRoutes(this.samples);
+      buildArizona(this.group, this.samples, renderOptions.showProps, this.routes, renderOptions.castShadows);
+      if (!renderOptions.castShadows) {
+        this.bakeLight = bakeRoadLight(this.group);
+        this.roadMaterial.vertexColors = true;
+        this.shoulderMaterial.vertexColors = true;
+      }
       for (const route of this.routes) this.buildSpur(route);
       routeSigns(this.group, this.samples, this.routes);
-      buildArizona(this.group, this.samples, renderOptions.showProps, this.routes);
     }
     this.buildPhysicsShell();
     this.buildCheckpoints();
@@ -192,7 +199,7 @@ export class TrackRuntime {
   private buildSpur(route: Spur) {
     const samples = route.samples;
     const rows = Array.from({ length: samples.length - 1 }, (_, i) => i);
-    const shoulder = new THREE.MeshStandardMaterial({ color: 0xb57952, side: THREE.DoubleSide });
+    const shoulder = new THREE.MeshStandardMaterial({ color: 0xb57952, vertexColors: !!this.bakeLight, side: THREE.DoubleSide });
     const center = new THREE.MeshBasicMaterial({ color: 0xf4ce77 });
     const asphalt = this.roadMaterial.clone();
     asphalt.color.setHex(0x79726b);
@@ -201,6 +208,7 @@ export class TrackRuntime {
     for (let i = 0; i < samples.length; i++) uv.push(0, i / 5, 1, i / 5);
     road.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     const add = (geometry: THREE.BufferGeometry, material: THREE.Material, groups: number) => {
+      if (groups === roadGroups) this.bakeLight?.(geometry);
       const mesh = new THREE.Mesh(geometry, material);
       mesh.receiveShadow = this.renderOptions.castShadows;
       this.group.add(mesh);
@@ -278,6 +286,8 @@ export class TrackRuntime {
       wall.receiveShadow = this.renderOptions.castShadows;
       barriers.add(wall);
     }
+    this.bakeLight?.(road.geometry);
+    this.bakeLight?.(shoulders.geometry);
     road.receiveShadow = this.renderOptions.castShadows;
     shoulders.receiveShadow = this.renderOptions.castShadows;
     const markerIndexes: number[] = [];
@@ -292,6 +302,7 @@ export class TrackRuntime {
     if (this.spec.id === "arizona") {
       for(const side of [-1,1]){
         const slope=new THREE.Mesh(trackRibbon(this.samples,indexes,[[side*1.65,-.17],[side*9,-30]]),this.shoulderMaterial);
+        this.bakeLight?.(slope.geometry);
         slope.material.side=THREE.DoubleSide;
         chunk.add(slope);
       }
@@ -300,6 +311,7 @@ export class TrackRuntime {
     this.buildChunkProps(chunk, propIndexes);
     this.visualLayer.add(chunk);
     this.builtChunks.add(chunkIndex);
+    if (this.builtChunks.size === this.chunkCount) this.bakeLight = undefined;
   }
 
   private buildChunkMarkers(chunk: THREE.Group, indexes: number[]): void {

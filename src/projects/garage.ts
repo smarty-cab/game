@@ -1,3 +1,4 @@
+import { sunsetOffset } from "../arizona-light";
 import type { SurfaceProvider } from "../physics/surface";
 import { nightYard, saltMorning } from "./environments";
 import { updateProgress } from "../experiences/progress";
@@ -39,14 +40,16 @@ for (const id of ["yard", "gravel", "arizona"] as const)
         ? {
             ...nightYard,
             cruise: true,
-            background: 0xffd7ad,
-            skyColor: 0xd6eaff,
-            groundColor: 0xe6a274,
+            background: 0xffb18b,
+            skyColor: 0xc5cbff,
+            groundColor: 0xe39372,
             cityHorizon: false,
-            sunColor: 0xffdeac,
+            ambientIntensity: 1.65,
+            sunIntensity: 3.9,
+            sunColor: 0xffb179,
             fogDensity: 0.002,
             lowFogDensity: 0.0025,
-            sunOffset: [-34, 32, -18],
+            sunOffset: sunsetOffset,
             far: 1300,
             near: 0.12,
             cameraRadius: 48,
@@ -60,7 +63,7 @@ for (const id of ["yard", "gravel", "arizona"] as const)
         c.world,
         c.scene,
         id === "arizona"
-          ? { ...c.options, chunkSamples: 48, initialChunks: 5 }
+          ? { ...c.options, castShadows: c.shadows, chunkSamples: 48, initialChunks: 5 }
           : c.options,
       ),
   });

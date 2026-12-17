@@ -1,3 +1,4 @@
+import { sunsetDirection } from "./arizona-light";
 import { sandstone, butte, roadCuts, embankment } from "./sandstone";
 import { ridgeName, type Spur } from "./arizona-routes";
 import * as T from "three";
@@ -8,6 +9,7 @@ export function buildArizona(
   samples: TrackSample[],
   detail: boolean,
   routes: Spur[],
+  shadows: boolean,
 ) {
   let seed = 71;
   const rand = () =>
@@ -16,6 +18,7 @@ export function buildArizona(
     new T.PlaneGeometry(3000, 3000),
     new T.MeshStandardMaterial({ color: 0xcb8855 }),
   );
+  floor.receiveShadow = shadows;
   floor.name = "desert-floor";
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(200, -1, 400);
@@ -25,13 +28,17 @@ export function buildArizona(
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
+      uniforms: { sun: { value: sunsetDirection } },
       vertexShader:
         "varying vec3 dir; void main(){dir=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);}",
-      fragmentShader: `varying vec3 dir; void main(){
- vec3 d=normalize(dir); float t=smoothstep(0.,.45,d.y);
- vec3 c=mix(vec3(1.,.72,.48),vec3(.09,.39,.73),sqrt(t));
- float s=max(0.,dot(d,normalize(vec3(-.48,.24,.88))));
- gl_FragColor=vec4(c+vec3(1.,.65,.3)*(pow(s,42.)*.42+smoothstep(.9996,.9997,s)*2.),1.);
+      fragmentShader: `uniform vec3 sun; varying vec3 dir; void main(){
+ vec3 d=normalize(dir);
+ float t=smoothstep(0.,.52,d.y);
+ vec3 c=mix(vec3(1.,.415,.19),vec3(.40,.22,.37),smoothstep(.0,.21,d.y));
+ c=mix(c,vec3(.045,.08,.22),t);
+ float s=max(0.,dot(d,sun));
+ c+=vec3(.77,.29,.065)*pow(s,14.)+vec3(1.,.55,.14)*pow(s,270.);
+ gl_FragColor=vec4(mix(c,vec3(1.,.95,.68),smoothstep(.99956,.99967,s)),1.);
  #include <colorspace_fragment>
  }`,
     }),
@@ -183,6 +190,11 @@ export function buildArizona(
     poses.forEach((m, i) => mesh.setMatrixAt(i, m));
     group.add(mesh);
   }
+  if (shadows)
+    for (const mesh of group.children) {
+      if (mesh.name === "sandstone")
+        mesh.castShadow = mesh.receiveShadow = true;
+    }
 }
 
 export function sectionName(x: number, z: number) {
