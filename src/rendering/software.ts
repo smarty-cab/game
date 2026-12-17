@@ -226,6 +226,7 @@ export function softwareView(canvas: HTMLCanvasElement) {
       const count = indices?.length ?? position.count;
       if (!geometry.boundingSphere) geometry.computeBoundingSphere();
       const instanced = mesh instanceof THREE.InstancedMesh;
+      const sandstone = mesh.name === "sandstone";
       const mountains = mesh.name === "distant-mountains";
       r.horizon = mountains
         ? h / 2 -
@@ -280,6 +281,12 @@ export function softwareView(canvas: HTMLCanvasElement) {
             65,
             650,
           );
+          // In the CPU fallback, distant strata are subpixel. Tint silhouettes
+          // directly so the haze fades them into the sky without sampling noise.
+          if (sandstone) {
+            r.texture = haze > 0.15 ? null : read(mat.map!);
+            if (!r.texture) base.setHex(0xbf6844);
+          }
           base.lerp(hazeColor, haze * 0.85);
         }
         base.convertLinearToSRGB();

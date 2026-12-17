@@ -396,3 +396,12 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for extension points, ownership, config
 Use `?track=arizona` or choose Arizona in Garage. Both vehicles can drive
 the loop from Desert Highway through Red Rock Valley and Canyon Pass.
 The river, bridge and roadside station are scenery beyond the barriers.
+
+Two optional drives branch off the opening straight before gate 2.
+Take the first right for Sandstone Ridge (1.57 km, 56 m climb), or the next
+left for River Bend (410 m). Both rejoin Desert Highway before the gate.
+Reset follows the last safe stretch, including the bypass roads.
+
+With the Vite development server running and Playwright available, run
+`node scripts/arizona-smoke.cjs` to drive both vehicles along both branches
+through gate 2. The surface audit also covers both routes.

@@ -1,3 +1,4 @@
+import { arizonaRoutes, opening, routeSigns, type Spur } from "./arizona-routes";
 import { buildArizona } from "./arizona";
 import { roadGroups, rimGroups } from "./physics/edge-guard";
 import * as THREE from "three";
@@ -12,6 +13,7 @@ export type TrackSample = {
   right: THREE.Vector3;
   rotation: THREE.Quaternion;
   width: number;
+  route?: string;
 };
 
 export type Checkpoint = {
@@ -50,11 +52,22 @@ function disposeObject(root: THREE.Object3D): void {
     if (!(object instanceof THREE.Mesh)) return;
     if (object instanceof THREE.InstancedMesh) object.dispose();
     geometries.add(object.geometry);
-    for (const material of Array.isArray(object.material) ? object.material : [object.material]) materials.add(material);
+    for (const material of Array.isArray(object.material) ? object.material : [object.material])
+      materials.add(material);
   });
   for (const geometry of geometries) geometry.dispose();
-  for (const material of materials) material.dispose();
+  const maps = new Set<THREE.Texture>();
+  for (const material of materials) {
+    if (
+      (material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshBasicMaterial) &&
+      material.map
+    )
+      maps.add(material.map);
+    material.dispose();
+  }
+  for (const map of maps) map.dispose();
 }
+
 
 /**
  * Collision is complete immediately; only the visual cells stream. This is the
@@ -64,6 +77,7 @@ function disposeObject(root: THREE.Object3D): void {
 export class TrackRuntime {
   readonly group = new THREE.Group();
   readonly samples: TrackSample[];
+  readonly routes: Spur[] = [];
   readonly checkpoints: Checkpoint[];
   readonly spawn: TrackSample;
 
@@ -103,7 +117,10 @@ export class TrackRuntime {
 
     if (spec.id === "arizona") {
       this.barrierMaterial.color.setHex(0xbc8662);
-      buildArizona(this.group,this.samples,renderOptions.showProps);
+      this.routes = arizonaRoutes(this.samples);
+      for (const route of this.routes) this.buildSpur(route);
+      routeSigns(this.group, this.samples, this.routes);
+      buildArizona(this.group, this.samples, renderOptions.showProps, this.routes);
     }
     this.buildPhysicsShell();
     this.buildCheckpoints();
@@ -142,6 +159,18 @@ export class TrackRuntime {
     return samples;
   }
 
+  private addCollider(geometry: THREE.BufferGeometry, groups: number, friction: number) {
+    this.world.createCollider(
+      RAPIER.ColliderDesc.trimesh(
+        new Float32Array(geometry.getAttribute("position").array),
+        new Uint32Array(geometry.index!.array),
+      )
+        .setCollisionGroups(groups)
+        .setFriction(friction)
+        .setRestitution(0.01),
+    );
+  }
+
   private buildPhysicsShell(): void {
     const indexes = this.samples.map((_, index) => index);
     for (const [profile, friction, groups] of [
@@ -150,14 +179,57 @@ export class TrackRuntime {
       [barrierProfile(-1, this.spec.barrierHeight), 0.55, rimGroups],
       [barrierProfile(1, this.spec.barrierHeight), 0.55, rimGroups],
     ] as const) {
-      const geometry = trackRibbon(this.samples, indexes, profile);
-      this.world.createCollider(RAPIER.ColliderDesc.trimesh(
-        new Float32Array(geometry.getAttribute("position").array),
-        new Uint32Array(geometry.index!.array),
-      ).setCollisionGroups(groups).setFriction(friction).setRestitution(0.01));
+      const geometry = trackRibbon(
+        this.samples,
+        indexes,
+        profile,
+        groups === rimGroups ? (i) => opening(this.routes, Math.sign(profile[0][0]), i) : undefined,
+      );
+      this.addCollider(geometry, groups, friction);
       geometry.dispose();
     }
   }
+  private buildSpur(route: Spur) {
+    const samples = route.samples;
+    const rows = Array.from({ length: samples.length - 1 }, (_, i) => i);
+    const shoulder = new THREE.MeshStandardMaterial({ color: 0xb57952, side: THREE.DoubleSide });
+    const center = new THREE.MeshBasicMaterial({ color: 0xf4ce77 });
+    const asphalt = this.roadMaterial.clone();
+    asphalt.color.setHex(0x79726b);
+    const road = trackRibbon(samples, rows, roadProfile);
+    const uv: number[] = [];
+    for (let i = 0; i < samples.length; i++) uv.push(0, i / 5, 1, i / 5);
+    road.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    const add = (geometry: THREE.BufferGeometry, material: THREE.Material, groups: number) => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.receiveShadow = this.renderOptions.castShadows;
+      this.group.add(mesh);
+      this.addCollider(geometry, groups, groups === rimGroups ? 0.55 : this.spec.surfaceGrip);
+    };
+    add(road, asphalt, roadGroups);
+    add(
+      trackRibbon(samples, rows, [
+        [-1.3, -0.045],
+        [1.3, -0.045],
+      ]),
+      shoulder,
+      roadGroups,
+    );
+    for (const side of [-1, 1]) {
+      add(trackRibbon(samples, rows, barrierProfile(side, 0.47)), this.barrierMaterial, rimGroups);
+    }
+    const marks = samples.slice(7, -7).filter((_, i) => i % 3 === 0);
+    const lines = new THREE.InstancedMesh(this.markerGeometry, center, marks.length);
+    const m = new THREE.Matrix4();
+    marks.forEach((s, i) =>
+      lines.setMatrixAt(
+        i,
+        m.compose(s.position.clone().addScaledVector(up, 0.025), s.rotation, new THREE.Vector3(1, 1, 1.8)),
+      ),
+    );
+    this.group.add(lines);
+  }
+
   private buildCheckpoints(): void {
     const gates = new THREE.InstancedMesh(
       new THREE.BoxGeometry(1, 1, 1),
@@ -201,7 +273,7 @@ export class TrackRuntime {
     const barriers = new THREE.Group();
     for (const side of [-1, 1]) {
       const wall = new THREE.Mesh(trackRibbon(this.samples, indexes,
-        barrierProfile(side, this.spec.barrierHeight)), this.barrierMaterial);
+        barrierProfile(side, this.spec.barrierHeight), i => opening(this.routes, side, i)), this.barrierMaterial);
       wall.castShadow = this.renderOptions.castShadows;
       wall.receiveShadow = this.renderOptions.castShadows;
       barriers.add(wall);
@@ -292,12 +364,25 @@ export class TrackRuntime {
         nearestIndex = index;
       }
     }
-    return { index: nearestIndex, sample: this.samples[nearestIndex], distance: Math.sqrt(nearestDistanceSq) };
+    let sample = this.samples[nearestIndex];
+    for (const route of this.routes) {
+      for (const candidate of route.samples) {
+        const d = candidate.position.distanceToSquared(position);
+        if (d < nearestDistanceSq) {
+          sample = candidate;
+          nearestDistanceSq = d;
+          // Streaming always addresses the main loop. Prioritise the rejoin.
+          nearestIndex = route.exit;
+        }
+      }
+    }
+    return { index: nearestIndex, sample, distance: Math.sqrt(nearestDistanceSq) };
   }
+
 
   dispose(scene: THREE.Scene): void {
     scene.remove(this.group);
-    this.roadMaterial.map?.dispose();
+
     disposeObject(this.group);
     // Templates may not have reached a streamed cell when switching early.
     for (const geometry of [this.markerGeometry, this.poleGeometry, this.lampGeometry]) geometry.dispose();

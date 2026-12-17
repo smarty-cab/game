@@ -157,7 +157,7 @@ export function createDrivingHUD(
     text(speedElement, String(speed));
     if (runtime.track.spec.id === "arizona") {
       const { x, z } = runtime.vehicle.visual.position;
-      text(trackName, sectionName(x, z));
+      text(trackName, runtime.routeName ?? sectionName(x, z));
     }
     const status =
       runtime.vehicle.boost > 0.05

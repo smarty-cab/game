@@ -4,6 +4,7 @@ import type { TrackSample } from "./track";
 /** A cross-section swept along authoritative track samples, shared by render and collision. */
 export function trackRibbon(
   samples: TrackSample[], indexes: number[], profile: Array<[number, number]>,
+  omit?: (index: number) => boolean,
 ): THREE.BufferGeometry {
   const positions: number[] = [], indices: number[] = [];
   const point = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
@@ -21,6 +22,7 @@ export function trackRibbon(
   }
   const width = profile.length;
   for (let row = 0; row < indexes.length; row++) {
+    if (omit?.(rows[row])) continue;
     for (let col = 0; col < width - 1; col++) {
       const a = row * width + col, b = a + width;
       indices.push(a, b, a + 1, a + 1, b, b + 1);

@@ -24,6 +24,7 @@ export class DrivingSession {
   readonly definition: GroundDefinition;
   expectedCheckpoint = 1;
   lastSafeSample: TrackSample;
+  routeName?: string;
   lap = 0;
   outsideSeconds = 0;
   wrongWaySeconds = 0;

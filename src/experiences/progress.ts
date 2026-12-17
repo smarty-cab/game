@@ -8,6 +8,7 @@ export function updateProgress(
 ): void {
   const position = current.vehicle.position();
   const nearest = current.track.nearestSample(position);
+  current.routeName = nearest.sample.route;
   const allowedDistance =
     nearest.sample.width / 2 + WORLD_BOUNDARIES.safetyMarginM;
 
@@ -27,6 +28,16 @@ export function updateProgress(
     current.outsideSeconds = 0;
   }
 
+  // Both detours return before gate 2. Reset on the road currently driven.
+  if (
+    current.track.spec.id === "arizona" &&
+    nearest.distance < 3 &&
+    nearest.sample.width <= 10 &&
+    current.vehicle.controller.wheelIsInContact(0) &&
+    current.vehicle.controller.wheelIsInContact(3)
+  ) {
+    current.lastSafeSample = nearest.sample;
+  }
   const expected = current.track.checkpoints[current.expectedCheckpoint];
   const distanceToCheckpoint = position.distanceTo(expected.position);
   if (distanceToCheckpoint < expected.width * 0.62) {

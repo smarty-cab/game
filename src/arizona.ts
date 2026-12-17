@@ -1,3 +1,5 @@
+import { sandstone, butte, roadCuts, embankment } from "./sandstone";
+import { ridgeName, type Spur } from "./arizona-routes";
 import * as T from "three";
 import type { TrackSample } from "./track";
 
@@ -5,6 +7,7 @@ export function buildArizona(
   group: T.Group,
   samples: TrackSample[],
   detail: boolean,
+  routes: Spur[],
 ) {
   let seed = 71;
   const rand = () =>
@@ -42,22 +45,22 @@ export function buildArizona(
     { geometry: T.BufferGeometry; poses: T.Matrix4[] }
   >();
 
-  // Match radii at bedding planes. Reuse the same fractured cross section
-  // at every level to avoid gaps between layers.
-  const strata = [0.73, 0.97, 0.83, 0.99, 0.88].map((ratio) => {
-    const g = new T.CylinderGeometry(ratio, 1, 1, 14, 1, false);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i),
-        z = p.getZ(i),
-        theta = Math.atan2(x, z);
-      const k =
-        0.88 + 0.095 * Math.sin(5 * theta) + 0.055 * Math.cos(3 * theta);
-      p.setXYZ(i, x * k, p.getY(i), z * k);
-    }
-    g.computeVertexNormals();
-    return g;
-  });
+  const rock = sandstone(detail);
+  const shapes = [butte(0), butte(1), butte(2), butte(0, true)];
+  const corridor = [...samples, ...routes.flatMap((r) => r.samples)];
+  for (const route of routes) {
+    if (route.name === ridgeName) roadCuts(group, route.samples, 1, rock);
+    for (const side of [-1, 1])
+      group.add(embankment(route.samples, side, rock));
+  }
+  roadCuts(
+    group,
+    samples.filter(
+      (s) => sectionName(s.position.x, s.position.z) === "Canyon Pass",
+    ),
+    -1,
+    rock,
+  );
   const shrub = new T.IcosahedronGeometry(1, 0);
   const stem = new T.CylinderGeometry(0.82, 1, 1, 6);
   const cube = new T.BoxGeometry();
@@ -89,28 +92,8 @@ export function buildArizona(
   function mesa(x: number, z: number, r: number, h: number) {
     const a = rand() * 3,
       stretch = 0.48 + rand() * 0.52;
-    const layers = [
-      [0.38, 1, 0xb55030],
-      [0.065, 0.73, 0xd77c46],
-      [0.39, 0.708, 0x9b402a],
-      [0.035, 0.587, 0xe18a52],
-      [0.13, 0.58, 0xa84a30],
-    ];
-    let y = -2;
-    for (const [i, [height, width, color]] of layers.entries()) {
-      place(
-        strata[i],
-        color,
-        x,
-        y + (h * height) / 2,
-        z,
-        r * width,
-        h * height + 0.1,
-        r * width * stretch,
-        a,
-      );
-      y += height * h;
-    }
+    const variant = r >= 66 ? 3 : Math.floor(rand() * 3);
+    place(shapes[variant], variant, x, -2, z, r, h, r * stretch, a);
   }
   for (let i = 0; i < 36; i++) {
     const a = (i * Math.PI) / 18;
@@ -122,7 +105,8 @@ export function buildArizona(
     );
   }
   const clear = (x: number, z: number, r: number) =>
-    samples.every(
+    !(Math.abs(x - 151) < r + 17 && Math.abs(z - 394) < 198 + r) &&
+    corridor.every(
       (s) => (x - s.position.x) ** 2 + (z - s.position.z) ** 2 > (r + 8) ** 2,
     );
   for (let i = 0; i < samples.length; i += 3) {
@@ -169,6 +153,16 @@ export function buildArizona(
       }
     }
   }
+  for (const route of routes) {
+    for (let i = 15; i < route.samples.length - 15; i += 5) {
+      const s = route.samples[i];
+      const r = 12 + rand() * 24;
+      const p = s.position
+        .clone()
+        .addScaledVector(s.right, (rand() < 0.5 ? -1 : 1) * (r + 9));
+      if (clear(p.x, p.z, r)) mesa(p.x, p.z, r, p.y + 12 + rand() * 34);
+    }
+  }
   // Scenic silhouettes, outside the driving corridor.
   place(cube, 0x476f7a, 151, -0.85, 394, 30, 0.15, 395);
   place(cube, 0x693d32, 151, 7, 390, 166, 2, 9);
@@ -180,9 +174,12 @@ export function buildArizona(
   for (const [color, { geometry, poses }] of batches) {
     const mesh = new T.InstancedMesh(
       geometry,
-      new T.MeshStandardMaterial({ color, flatShading: true }),
+      color < shapes.length
+        ? rock
+        : new T.MeshStandardMaterial({ color, flatShading: true }),
       poses.length,
     );
+    if (mesh.material === rock) mesh.name = "sandstone";
     poses.forEach((m, i) => mesh.setMatrixAt(i, m));
     group.add(mesh);
   }

@@ -73,20 +73,24 @@ const { chromium } = require(
             castShadows: false,
           });
           world.step();
-          track.samples.forEach((s, i) => {
-            for (const side of [-1, 0, 1])
-              probe(
-                i,
-                s.position
-                  .clone()
-                  .add(
-                    new T.Vector3(side * s.width * 0.4, 0, 0).applyQuaternion(
-                      s.rotation,
+          for (const path of [
+            track.samples,
+            ...track.routes.map((r) => r.samples),
+          ])
+            path.forEach((s, i) => {
+              for (const side of [-1, 0, 1])
+                probe(
+                  (s.route ?? "main") + "/" + i,
+                  s.position
+                    .clone()
+                    .add(
+                      new T.Vector3(side * s.width * 0.4, 0, 0).applyQuaternion(
+                        s.rotation,
+                      ),
                     ),
-                  ),
-              );
-            if (i % 16 === 0) sites.push(s);
-          });
+                );
+              if (i % 16 === 0) sites.push(s);
+            });
         } else {
           const theme = new ThemeBridge();
           theme.setTheme(id);
