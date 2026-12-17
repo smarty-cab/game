@@ -38,6 +38,7 @@ for (const id of ["yard", "gravel", "arizona"] as const)
       id === "arizona"
         ? {
             ...nightYard,
+            cruise: true,
             background: 0xffd7ad,
             skyColor: 0xd6eaff,
             groundColor: 0xe6a274,

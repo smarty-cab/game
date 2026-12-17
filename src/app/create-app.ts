@@ -1,3 +1,4 @@
+import { Autopilot } from "../autopilot";
 import { softwareView } from "../rendering/software";
 import { Scope } from "../core/scope";
 import { browserQuality } from "./quality";
@@ -70,6 +71,7 @@ export function createApp(project: GarageProject = garageProject) {
   const themeBridge = new ThemeBridge();
   const engineAudio = new EngineAudio();
 
+  const pilot = new Autopilot();
   const driveControls = new DriveControls();
   const hud = createDrivingHUD(driveControls, touchDevice);
   const { loadingElement, soundButton, showNotice, updateDriveUI } = hud;
@@ -104,7 +106,10 @@ export function createApp(project: GarageProject = garageProject) {
 
   function currentInput(): DriveInput {
     if (import.meta.env.DEV && devInput) return devInput;
-    return driveControls.input();
+    const input = driveControls.input();
+    return runtime && driveControls.mode === "autopilot" && driveControls.active
+      ? pilot.input(runtime.track, runtime.vehicle, driveControls.run, input.steer)
+      : input;
   }
 
   let generation = 0;
@@ -147,7 +152,7 @@ export function createApp(project: GarageProject = garageProject) {
     devInput = null;
     resetRequested = false;
     activeTrack = trackId;
-    driveControls.setAvailable(grounds.get(trackId).environment.cruise);
+    driveControls.setAvailable(grounds.get(trackId).environment.cruise, trackId === "arizona");
     updateDriveUI();
     loop.reset();
     drone.recenter();

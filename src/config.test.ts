@@ -92,10 +92,11 @@ test("road ribbon closes without gaps and has upward non-degenerate faces", () =
 
 import { BUGGY_SPEC, vehicleForTrack } from "./config";
 
-test("Bonneville enforces BuggY without restricting the other grounds", () => {
+test("Bonneville and Arizona enforce BuggY without restricting the other grounds", () => {
   expect(vehicleForTrack("bonneville", "quadro")).toBe("buggy");
   expect(vehicleForTrack("bonneville", "buggy")).toBe("buggy");
-  for (const track of ["yard", "gravel", "arizona"] as const) {
+  expect(vehicleForTrack("arizona","quadro")).toBe("buggy");
+  for (const track of ["yard", "gravel"] as const) {
     expect(vehicleForTrack(track, "quadro")).toBe("quadro");
   }
   expect(TRACKS.bonneville.surface).toBe("salt");

@@ -147,7 +147,7 @@ export function bindBrowserInput(
   on(driveModeControl, "change", () => {
     drivePad.clear();
     driveControls.setMode(
-      driveModeControl.value === "cruise" ? "cruise" : "manual",
+      driveModeControl.value === "autopilot" ? "autopilot" : driveModeControl.value === "cruise" ? "cruise" : "manual",
     );
     context.devInput = null;
     if (context.runtime) context.runtime.vehicle.boost = 0;

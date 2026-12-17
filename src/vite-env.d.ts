@@ -27,7 +27,7 @@ interface Window {
       exhaustParticles: number;
       audioState: string;
       audioVolume: number;
-      driveMode: "manual" | "cruise";
+      driveMode: import("./drive-controls").DriveMode;
       cruiseActive: boolean;
       cruiseSpeedKph: number;
       driveInput: { throttle: number; brake: number; steer: number; turbo?: boolean; holdBrake?: boolean; cruiseSpeedKph?: number };

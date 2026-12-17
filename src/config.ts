@@ -122,7 +122,7 @@ export const TRACKS: Record<TrackId, TrackSpec> = {
     points: gravelLoop,
   },
   arizona: {
-    id: "arizona", code: "P04", name: "Arizona Road Trip",
+    id: "arizona", code: "P04", vehicleOnly: "buggy", name: "Arizona Road Trip",
     surface: "asphalt", surfaceGrip: 1, color: 0x535364, shoulderColor: 0xc28250,
     sampleCount: 576, defaultWidth: 10, barrierHeight: .49, points: arizona,
   },

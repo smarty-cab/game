@@ -5,6 +5,7 @@ import type { WorldStreamer } from "../worlds/streamer";
 export interface TrackInstance {
   readonly spec: TrackSpec;
   readonly group: THREE.Group;
+  readonly routes?: import("../arizona-routes").Spur[];
   readonly samples: TrackSample[];
   readonly spawn: TrackSample;
   readonly checkpoints: Checkpoint[];

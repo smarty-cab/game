@@ -7,7 +7,7 @@ kind.
 ## Included
 
 - Four procedural proving grounds: Calibration Yard, Gravel Loop,
-  Bonneville Salt Flats (BuggY only) and Arizona Road Trip.
+  Bonneville Salt Flats (BuggY only) and Arizona Road Trip (BuggY only).
 - Three.js/WebGL rendering and a recognisable procedural Quadro model: an open
   navy tube frame, orange bench, front box lamp and spoked wheels.
 - Rapier 3D/WASM rigid-body and ray-cast wheel physics.
@@ -393,7 +393,7 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for extension points, ownership, config
 
 ## P04 — Arizona Road Trip
 
-Use `?track=arizona` or choose Arizona in Garage. Both vehicles can drive
+Use `?track=arizona` or choose Arizona in Garage. BuggY can drive
 the loop from Desert Highway through Red Rock Valley and Canyon Pass.
 The river, bridge and roadside station are scenery beyond the barriers.
 
@@ -405,3 +405,9 @@ Reset follows the last safe stretch, including the bypass roads.
 With the Vite development server running and Playwright available, run
 `node scripts/arizona-smoke.cjs` to drive both vehicles along both branches
 through gate 2. The surface audit also covers both routes.
+
+Arizona supports Manual, Cruise and Autopilot in Garage → Settings → Mode.
+Tap W or the start button to engage, steer to override temporarily, and
+brake to stop. Starts before the first fork alternate between Sandstone Ridge
+and the highway in the current game session. Resuming on a branch follows it.
+Run `node scripts/autopilot-smoke.cjs` against the dev server for both laps.

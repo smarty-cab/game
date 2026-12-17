@@ -1,7 +1,7 @@
 import type { DriveInput } from "./vehicle";
 
 export type DriveAction = "forward" | "brake" | "left" | "right" | "turbo";
-export type DriveMode = "manual" | "cruise";
+export type DriveMode = "manual" | "cruise" | "autopilot";
 const throttleKeys = ["KeyW", "ArrowUp"];
 const brakeKeys = ["KeyS", "ArrowDown"];
 const drivingKeys = new Set([...throttleKeys, ...brakeKeys, "KeyA", "KeyD", "ArrowLeft", "ArrowRight", "ShiftLeft", "ShiftRight"]);
@@ -35,20 +35,24 @@ export class DriveControls {
   available = false;
   speedKph = 40;
 
-  setAvailable(available: boolean): void {
+  autopilotAvailable = false;
+  run = 0;
+  setAvailable(available: boolean, autopilot = false): void {
+    this.autopilotAvailable = autopilot;
+    if (!autopilot && this.mode === "autopilot") this.mode = "manual";
     this.available = available;
     if (!available) this.mode = "manual";
     this.cancel();
   }
   setMode(mode: DriveMode): void {
-    this.mode = mode === "cruise" && this.available ? "cruise" : "manual";
+    this.mode = mode === "autopilot" && this.autopilotAvailable ? mode : mode === "cruise" && this.available ? "cruise" : "manual";
     this.cancel();
   }
   setSpeed(value: number): void {
     if (Number.isFinite(value)) this.speedKph = Math.max(20, Math.min(55, Math.round(value / 5) * 5));
   }
   start(): void {
-    if (this.available && this.mode === "cruise" && this.stickY <= 0 && !brakeKeys.some(key => this.pressed.has(key)) && !this.actionHeld("brake")) this.active = true;
+    if (!this.active && this.available && this.mode !== "manual" && this.stickY <= 0 && !brakeKeys.some(key => this.pressed.has(key)) && !this.actionHeld("brake")) { this.active = true; this.run++; }
   }
   releaseKeys(): void { this.pressed.clear(); }
   cancel(): void { this.active = false; this.releaseKeys(); this.actions.clear(); this.stickX = 0; this.stickY = 0; }
@@ -60,7 +64,7 @@ export class DriveControls {
     this.pressed.add(code);
     if (brakeKeys.includes(code)) {
       this.active = false;
-      if (this.mode === "cruise") for (const key of throttleKeys) this.pressed.delete(key);
+      if (this.mode !== "manual") for (const key of throttleKeys) this.pressed.delete(key);
     }
     if (fresh && throttleKeys.includes(code)) this.start();
     return true;
@@ -74,7 +78,7 @@ export class DriveControls {
     const left = this.pressed.has("KeyA") || this.pressed.has("ArrowLeft") || this.actionHeld("left");
     const right = this.pressed.has("KeyD") || this.pressed.has("ArrowRight") || this.actionHeld("right");
     const steer = left || right ? Number(left) - Number(right) : -this.stickX || 0;
-    if (this.mode === "cruise") {
+    if (this.mode !== "manual") {
       const running = this.active && !brake;
       return {
         throttle: running ? 1 : 0, brake: running ? 0 : 1, steer,

@@ -60,7 +60,9 @@ export function createDrivingHUD(
 
   let driveUISignature = "";
   function updateDriveUI(): void {
-    const signature = `${driveControls.mode}|${driveControls.available}|${driveControls.active}|${driveControls.speedKph}`;
+    const signature =
+      String(driveControls.autopilotAvailable) +
+      `${driveControls.mode}|${driveControls.available}|${driveControls.active}|${driveControls.speedKph}`;
     if (signature === driveUISignature) return;
     driveUISignature = signature;
     driveModeControl.value = driveControls.mode;
@@ -73,21 +75,36 @@ export function createDrivingHUD(
     driveModeControl.querySelector<HTMLOptionElement>(
       'option[value="cruise"]',
     )!.textContent = `Cruise · tap ${forwardLabel}`;
-    throttleHelp.textContent =
-      driveControls.mode === "cruise" ? "start cruise" : "drive";
-    brakeHelp.textContent =
-      driveControls.mode === "cruise" ? "stop cruise" : "brake / reverse";
-    turboW.hidden = driveControls.mode === "cruise";
+    const auto = driveControls.mode === "autopilot";
+    const opt = driveModeControl.querySelector<HTMLOptionElement>(
+      'option[value="autopilot"]',
+    )!;
+    opt.hidden = opt.disabled = !driveControls.autopilotAvailable;
+    opt.textContent = "Autopilot · tap " + forwardLabel;
+    cruiseSpeedControl.hidden = auto;
+    cruisePanel.querySelector("label")!.hidden = auto;
+    throttleHelp.textContent = auto
+      ? "start autopilot"
+      : driveControls.mode === "cruise"
+        ? "start cruise"
+        : "drive";
+    brakeHelp.textContent = auto
+      ? "stop autopilot"
+      : driveControls.mode === "cruise"
+        ? "stop cruise"
+        : "brake / reverse";
+    turboW.hidden = driveControls.mode !== "manual";
     driveModeControl.querySelector<HTMLOptionElement>(
       'option[value="cruise"]',
     )!.disabled = !driveControls.available;
-    cruisePanel.hidden = driveControls.mode !== "cruise";
+    cruisePanel.hidden = driveControls.mode === "manual";
     cruiseSpeedValue.value = String(driveControls.speedKph) + " km/h";
     cruiseButton.textContent = driveControls.active
-      ? `Stop cruise · ${brakeLabel}`
-      : `Start cruise · ${forwardLabel}`;
-    driveStatus.textContent =
-      driveControls.mode === "cruise"
+      ? `Stop ${driveControls.mode} · ${brakeLabel}`
+      : `Start ${driveControls.mode} · ${forwardLabel}`;
+    driveStatus.textContent = auto
+      ? "Steer to override · release to resume · " + brakeLabel + " stops"
+      : driveControls.mode === "cruise"
         ? driveControls.active
           ? `Cruise active · ${boostLabel} boosts · ${brakeLabel} stops`
           : `Cruise stopped · tap ${forwardLabel} to start`
@@ -134,13 +151,15 @@ export function createDrivingHUD(
       runtime.vehicle.boost > 0.05
         ? "NITRO ACTIVE"
         : !!runtime.vehicle.spec.turbo
-          ? driveControls.mode === "cruise"
-            ? touchDevice
-              ? "Hold NITRO while cruising"
-              : "Shift · NITRO while cruising"
-            : touchDevice
-              ? "Tilt forward + NITRO"
-              : "Shift + W · NITRO"
+          ? driveControls.mode === "autopilot"
+            ? "Automatic nitro"
+            : driveControls.mode === "cruise"
+              ? touchDevice
+                ? "Hold NITRO while cruising"
+                : "Shift · NITRO while cruising"
+              : touchDevice
+                ? "Tilt forward + NITRO"
+                : "Shift + W · NITRO"
           : "Nitro unavailable";
     text(boostStatus, boostText);
     boostStatus.classList.toggle("is-boosting", runtime.vehicle.boost > 0.05);
@@ -163,7 +182,9 @@ export function createDrivingHUD(
       runtime.vehicle.boost > 0.05
         ? "Nitro"
         : driveControls.active
-          ? "Cruise"
+          ? driveControls.mode === "autopilot"
+            ? "Autopilot"
+            : "Cruise"
           : "";
     if (state.hidden !== !status) state.hidden = !status;
     text(state, status);
